@@ -140,6 +140,33 @@ describe('filename helpers', () => {
       'the seven husbands',
     )
   })
+
+  it('keeps only the title field of a catalogue filename', () => {
+    expect(
+      titleFromFilename(
+        "Trading and Exchanges _ Market Microstructure for -- Harris, Larry -- draft, 2003 " +
+          "-- Oxford University Press USA -- isbn13 9780195144703 " +
+          "-- 5f2429d86d04aefb7d038a829fcf4924 -- Anna's Archive.pdf",
+      ),
+    ).toBe('Trading and Exchanges Market Microstructure')
+  })
+
+  it('reads the author field, and keeps it out of the title', () => {
+    expect(
+      titleFromFilename(
+        'Thinking, Fast and Slow -- Kahneman, Daniel -- 2011 -- Farrar Straus -- Anna\u2019s Archive.epub',
+      ),
+    ).toBe('Thinking, Fast and Slow')
+  })
+
+  it('leaves a title that holds one double hyphen alone', () => {
+    expect(titleFromFilename('A Tale -- of Two Cities.epub')).toBe('A Tale of Two Cities')
+  })
+
+  it('never returns an empty name', () => {
+    expect(titleFromFilename('.epub')).toBe('.epub')
+    expect(titleFromFilename('9780307566126.epub')).toBe('9780307566126')
+  })
 })
 
 // --- Extension routing ------------------------------------------------------

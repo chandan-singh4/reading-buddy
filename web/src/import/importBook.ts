@@ -14,6 +14,8 @@
 import type { ParsedBook, Repository } from '../storage/index.ts'
 import { relocateMarks, repository as defaultRepository } from '../storage/index.ts'
 import { PARSER_VERSION } from '../parse/version.ts'
+import { cleanAuthor } from '../parse/cleanAuthor.ts'
+import { cleanTitle } from '../parse/cleanTitle.ts'
 import type { BookId, BookMeta, SourceFormat } from '../structure/index.ts'
 import { FILE_METADATA_KEYS } from '../structure/index.ts'
 import { shelfFor } from './shelf.ts'
@@ -69,19 +71,72 @@ export function formatFromFilename(filename: string): SourceFormat | undefined {
 }
 
 /**
- * A first-guess title from the filename: drop the extension, and turn the
- * underscores and hyphens that survive most downloads back into spaces.
- * Renaming a book properly is a later waypoint's job.
+ * The field separator a download pipeline writes into a filename.
+ *
+ * Anna's Archive names a file as a row of a catalogue, one field after
+ * another, divided by a double hyphen:
+ *
+ *     Trading and Exchanges _ Market Microstructure for -- Harris, Larry --
+ *     draft, 2003 -- Oxford University Press USA -- isbn13 9780195144703 --
+ *     5f2429d8… -- Anna's Archive.pdf
+ *
+ * Only the first field is the title. The second is the author. The rest is
+ * catalogue matter that nobody chose to read.
+ *
+ * This had to be read *before* the hyphens become spaces, which is what hid
+ * it: flattening first wiped out the only mark saying where the title ended,
+ * and the whole row went on the shelf as one long name. Two separators are
+ * required, so a title that happens to contain one double hyphen survives.
  */
-export function titleFromFilename(filename: string): string {
-  const dot = filename.lastIndexOf('.')
-  const stem = dot > 0 ? filename.slice(0, dot) : filename
-  const cleaned = stem
+const FIELDS = / -- /g
+
+/** The fields a download pipeline wrote into the name, where it wrote any. */
+function fieldsOf(stem: string): string[] | null {
+  const parts = stem.split(FIELDS)
+  return parts.length >= 3 && parts[0]?.trim() ? parts : null
+}
+
+/** Drop the extension, and turn the marks a download leaves back into spaces. */
+function readable(stem: string): string {
+  return stem
     .replace(/[_-]+/g, ' ')
     .replace(/\b[0-9a-f]{16,40}\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return cleaned === '' ? 'Untitled' : cleaned
+}
+
+/**
+ * A first-guess title from the filename. Renaming a book properly is the book's
+ * own detail page, and a title the reader set there is never overruled.
+ */
+export function titleFromFilename(filename: string): string {
+  return metaFromFilename(filename).title
+}
+
+/**
+ * A title out of the filename, with any catalogue matter cut off it.
+ *
+ * `cleanTitle` runs here as well as on the heal pass. The two used to disagree:
+ * a citation dump was cut out of an epub's own metadata on the way in, but a
+ * filename went to the shelf exactly as it was written, and was only tidied
+ * later — if `TITLE_CLEAN_VERSION` happened to move.
+ *
+ * The author field is read but not kept. It sharpens the cut, because
+ * `cleanTitle` can then look for that same name run on into the title. Storing
+ * it is a separate question: `epub.ts` lets the incoming author beat the
+ * file's own, so that a re-parse cannot overrule a reader's correction, and a
+ * guess from a filename would quietly inherit that right.
+ */
+export function metaFromFilename(filename: string): { title: string } {
+  const dot = filename.lastIndexOf('.')
+  const stem = dot > 0 ? filename.slice(0, dot) : filename
+
+  const fields = fieldsOf(stem)
+  const author = fields ? cleanAuthor(readable(fields[1] ?? '')) : undefined
+  const name = readable(fields ? (fields[0] ?? '') : stem)
+
+  const title = cleanTitle(name, author) ?? name
+  return { title: title === '' ? 'Untitled' : title }
 }
 
 // --- Parsers ----------------------------------------------------------------
@@ -342,7 +397,7 @@ export async function importBook(file: File, options: ImportOptions = {}): Promi
 
   const meta: BookMeta = {
     id: newId() as BookId,
-    title: titleFromFilename(file.name),
+    ...metaFromFilename(file.name),
     source: format,
     ...(contentHash === undefined ? {} : { contentHash }),
     // WP-10 classifies for real. Until then every book gets the richer of the
