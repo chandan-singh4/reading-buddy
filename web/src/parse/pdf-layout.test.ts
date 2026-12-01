@@ -1024,3 +1024,131 @@ describe('running heads, recognised by where they sit', () => {
     expect(texts.join(' ')).toContain('A page of prose')
   })
 })
+
+describe('a chapter opener: the number, the title, and the scanner', () => {
+  /** Five lines of prose in a column ending well short of the page edge. */
+  const column = (): PdfTextItem[] => [
+    line('Bubbles and crashes occur when prices', 200, { x: 50, width: 250 }),
+    line('differ greatly from fundamental values,', 212, { x: 50, width: 250 }),
+    line('and the wealth that these events make,', 224, { x: 50, width: 250 }),
+    line('destroy and move about is enormous,', 236, { x: 50, width: 250 }),
+    line('which is why they frighten people so.', 248, { x: 50, width: 250 }),
+  ]
+
+  /** The title, hung in the right-hand margin, one phrase to a line. */
+  const hung = (text: string, fromTop: number): PdfTextItem =>
+    line(text, fromTop, { x: 400, size: 18, width: text.length * 7 })
+
+  it('reads the number and the title as one heading', () => {
+    const blocks = pdfPagesToBlocks([
+      page([hung('28', 100), hung('Bubbles and Crashes', 160), ...column()]),
+    ])
+    expect(blocks[0]).toEqual({ kind: 'heading', level: 1, text: '28 Bubbles and Crashes' })
+  })
+
+  it('steps over a mark the scanner read off the page', () => {
+    const blocks = pdfPagesToBlocks([
+      page([hung('13', 100), hung('I>', 130), hung('Dealers', 160), ...column()]),
+    ])
+    expect(blocks[0]).toEqual({ kind: 'heading', level: 1, text: '13 Dealers' })
+  })
+
+  it('reads a title hung in the left margin too', () => {
+    const left = (text: string, fromTop: number): PdfTextItem =>
+      line(text, fromTop, { x: 10, size: 18, width: 30 })
+    const blocks = pdfPagesToBlocks([
+      page([
+        left('4', 100),
+        left('Orders', 160),
+        ...column().map((item) => ({ ...item, x: 100, width: 250 })),
+      ]),
+    ])
+    expect(blocks[0]).toEqual({ kind: 'heading', level: 1, text: '4 Orders' })
+  })
+
+  it('leaves a numbered list alone, because a list is set in body type', () => {
+    const texts = textsOf([
+      page([
+        line('1.', 100, { x: 50, width: 10 }),
+        line('The first question to answer here.', 130, { x: 50, width: 200 }),
+        ...column(),
+      ]),
+    ])
+    expect(texts[0]).toBe('1.')
+  })
+})
+
+describe('repairing a scanned heading against the book itself', () => {
+  /** Prose that uses the right words often enough to be believed. */
+  const dictionary = (word: string): PdfTextItem[] =>
+    [0, 1, 2, 3, 4].map((at) =>
+      line(`The study of ${word} and of markets generally`, 200 + at * 12, {
+        x: 50,
+        width: 250,
+      }),
+    )
+
+  const headingOf = (damaged: string, word: string): string => {
+    const blocks = pdfPagesToBlocks([
+      page([
+        line(damaged, 100, { x: 400, size: 18, width: 120 }),
+        ...dictionary(word),
+      ]),
+    ])
+    return String(blocks[0].text)
+  }
+
+  it('reads a display A that the scanner took for an fl ligature', () => {
+    expect(headingOf('flrbitrageurs', 'arbitrageurs')).toBe('Arbitrageurs')
+  })
+
+  it('reads a V that the scanner took for a U', () => {
+    expect(headingOf('Uolatility', 'volatility')).toBe('Volatility')
+  })
+
+  it('changes one letter, not every one of them', () => {
+    expect(headingOf('Eualuation', 'evaluation')).toBe('Evaluation')
+  })
+
+  it('leaves a word the book itself uses', () => {
+    expect(headingOf('Value', 'value')).toBe('Value')
+    expect(headingOf('Under', 'under')).toBe('Under')
+  })
+
+  it('invents nothing the book never says', () => {
+    expect(headingOf('Bidllisk', 'spreads')).toBe('Bidllisk')
+    expect(headingOf('Uxylophone', 'markets')).toBe('Uxylophone')
+  })
+})
+
+describe('scanner leavings inside a heading', () => {
+  const column = (): PdfTextItem[] => [
+    line('A page of prose that carries on for', 200, { x: 50, width: 250 }),
+    line('several lines of ordinary body type', 212, { x: 50, width: 250 }),
+    line('so that the page is plainly a page', 224, { x: 50, width: 250 }),
+    line('of this book and not a display page', 236, { x: 50, width: 250 }),
+    line('set about with air on every side.', 248, { x: 50, width: 250 }),
+  ]
+
+  const headingOf = (text: string): string =>
+    String(
+      pdfPagesToBlocks([
+        page([line(text, 100, { x: 400, size: 18, width: 200 }), ...column()]),
+      ])[0].text,
+    )
+
+  it('drops a mark standing between two words', () => {
+    expect(headingOf('Part II I> The Benefits of Trade')).toBe('Part II The Benefits of Trade')
+    expect(headingOf('6 N Order-driven markets')).toBe('6 Order-driven markets')
+  })
+
+  it('keeps a real one-letter word', () => {
+    expect(headingOf('Once in a Lifetime')).toBe('Once in a Lifetime')
+    expect(headingOf('What I Saw There')).toBe('What I Saw There')
+  })
+
+  it('never touches the first or last word', () => {
+    expect(headingOf('N Trading Stories')).toBe('N Trading Stories')
+    expect(headingOf('Trading Stories N')).toBe('Trading Stories N')
+  })
+})

@@ -667,4 +667,41 @@
  *
  * Every book on a shelf re-parses on this bump.
  */
-export const PARSER_VERSION = 41
+/**
+ * 42 — the contents list of a scanned book, made readable.
+ *
+ * **A chapter number and its title are one heading.** An opener sets the
+ * number on its own line, a good space above the title. Geometry read that
+ * space as the end of a paragraph, so the list gave "10", then "Informed
+ * Traders and Market Efficiency", then "12", then "Bluffers and…" — every
+ * chapter twice, and the bare number saying nothing. The join is narrow: the
+ * first part must be *only* a number, and both must be display type of the
+ * same size on the same page, so a numbered list is untouched.
+ *
+ * **A title hangs in either margin.** The lift only looked left. Half the
+ * openers in this book hang the title on the right, because the margin is the
+ * outside one and the outside swaps with the page. The column's edges are now
+ * taken from the middle line rather than the furthest, so one stray scanner
+ * mark can no longer push an edge past the margin and silence the rule.
+ *
+ * **A narrow channel still divides two kinds of type.** Where the title hangs
+ * in the margin the channel is a word wide, and "and" and "Circuit" were
+ * welded into the prose beside them. A narrower channel now counts, when the
+ * two runs do not quite share a baseline either.
+ *
+ * **A heading is repaired against the book's own words.** A scanner reads
+ * display type worst: "flcknowledgments", "Ualue Traders", "Uolatility",
+ * "Performance Eualuation". A guess is only accepted when the repaired word is
+ * one the book uses in its *body* text, and uses more often than the damaged
+ * form — the contents page carries the same damage, so a plain lookup is not
+ * enough. Headings only; the body is never rewritten on a guess. Over this
+ * book it changed fifteen headings, every one of them a real repair, and left
+ * every other block byte for byte as it was.
+ *
+ * **A mark between two words goes.** "13 I> Dealers", "11 D Order
+ * Anticipators". Only a token with another on each side of it, so a real "A"
+ * or "I" stays and the first and last words are never touched.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+export const PARSER_VERSION = 42

@@ -63,6 +63,8 @@ interface Line {
   columnLeft: number
   /** The widest hole inside the line. See `ROW_GAP`. */
   gap: number
+  /** Set when the line is display type hanging outside the text column. */
+  marginal?: boolean
   fontSize: number
   page: number
 }
@@ -112,13 +114,17 @@ const HEADING_RATIO = 1.15
 const CENTRED_INSET = 1.5
 const CENTRED_SLACK = 2
 /**
- * Headings may wrap. Real titles routinely run to two lines, and a title
- * stacked one word to a line in a chapter opener's margin runs to four — but
- * not further, and not for long. Length is the better discriminator against
- * the thing we're guarding against, which is a large-set pull quote: titles
- * are short, pull quotes are sentences.
+ * Headings may wrap — real titles routinely run to two lines — but not
+ * further, and not for long. Length is the better discriminator against the
+ * thing we're guarding against, which is a large-set pull quote: titles are
+ * short, pull quotes are sentences.
+ *
+ * A title hanging in a margin is exempt, and has to be. The margin is a few
+ * words wide, so the title is set one word to a line — "Bubbles, / Crashes, /
+ * and / Circuit / Breakers" is five lines of a thirty-eight character title.
+ * There the line count measures the width of the margin and nothing else.
  */
-const MAX_HEADING_LINES = 4
+const MAX_HEADING_LINES = 2
 const MAX_HEADING_CHARS = 120
 /**
  * A line that opens a list item, however large it was set.
@@ -310,9 +316,19 @@ function joinDropCap(cap: PdfTextItem, line: Line): void {
  * inside one line. A wide empty channel on its own is not enough either — a
  * contents entry's leader dots make one. Together they mean two blocks of text
  * that happen to share a baseline.
+ *
+ * A narrower channel will do when the two runs do not quite share a baseline
+ * either. Where the title hangs in the outside margin the channel is only a
+ * word wide, and "and" and "Circuit" were being welded into the prose beside
+ * them — the title lost two words and the paragraph gained them. Two runs set
+ * on genuinely the same line sit on the same baseline to a fraction of a
+ * point, which is what keeps a raised footnote marker attached: it is raised,
+ * but there is no channel in front of it at all.
  */
 const TYPE_BREAK_RATIO = 1.6
 const TYPE_BREAK_GAP = 2
+const TYPE_BREAK_NARROW = 0.8
+const TYPE_BREAK_BASELINE = 0.2
 
 function cutByType(band: PdfTextItem[]): PdfTextItem[][] {
   if (band.length < 2) return [band]
@@ -327,7 +343,12 @@ function cutByType(band: PdfTextItem[]): PdfTextItem[][] {
     const larger = Math.max(item.height, before.height)
     const gap = item.x - (before.x + before.width)
 
-    if (smaller > 0 && larger >= smaller * TYPE_BREAK_RATIO && gap >= smaller * TYPE_BREAK_GAP) {
+    const step = Math.abs(item.y - before.y)
+    const apart =
+      gap >= smaller * TYPE_BREAK_GAP ||
+      (gap >= smaller * TYPE_BREAK_NARROW && step > smaller * TYPE_BREAK_BASELINE)
+
+    if (smaller > 0 && larger >= smaller * TYPE_BREAK_RATIO && apart) {
       cuts.push([item])
     } else {
       cuts.at(-1)!.push(item)
@@ -505,11 +526,32 @@ function liftMarginTitles(lines: Line[]): Line[] {
   const prose = lines.filter((line) => !isDisplay(line, bodySize))
   if (prose.length < SET_IN_TYPE) return lines
 
-  const textLeft = Math.min(...prose.map((line) => line.x))
-  const marginal = (line: Line): boolean => isDisplay(line, bodySize) && line.right < textLeft
+  /*
+   * Where the text column stands, by the middle line rather than the furthest.
+   *
+   * The edges used to be the furthest left and right of any prose line, and a
+   * scanned page always has one stray mark further out than the text — a speck
+   * read as a letter, a page number the foot test left behind. One of those
+   * pushed the edge past the margin and the whole rule fell silent.
+   */
+  const textLeft = middle(prose.map((line) => line.x))
+  const textRight = middle(prose.map((line) => line.right))
+
+  // Either margin. A chapter opener hangs its title on the outside edge, so
+  // the title is on the left of a left-hand page and the right of a right-hand
+  // one — and this book turned out to do both.
+  const marginal = (line: Line): boolean =>
+    isDisplay(line, bodySize) && (line.right < textLeft || line.x > textRight)
   if (!lines.some(marginal)) return lines
 
+  for (const line of lines) if (marginal(line)) line.marginal = true
   return [...lines.filter(marginal), ...lines.filter((line) => !marginal(line))]
+}
+
+/** The middle value, which a stray mark at either end cannot move. */
+function middle(values: number[]): number {
+  const sorted = [...values].sort((one, two) => one - two)
+  return sorted[Math.floor(sorted.length / 2)] ?? 0
 }
 
 // --- Running headers and footers --------------------------------------------
@@ -825,6 +867,8 @@ interface Paragraph {
   /** Right edge of the widest line in it, and of its column. */
   right: number
   measure: number
+  /** Set when it was lifted out of a margin. See `liftMarginTitles`. */
+  marginal?: boolean
   /**
    * The lines this paragraph was reflowed from, each with the offset at which
    * its text begins. A link is a rectangle on one line; this is what turns that
@@ -938,6 +982,7 @@ function toParagraphs(lines: Line[], bodySize = 0): Paragraph[] {
         columnLeft: line.columnLeft,
         right: line.right,
         measure: line.measure,
+        ...(line.marginal ? { marginal: true } : {}),
         parts: [{ line, offset: 0 }],
       }
       paragraphs.push(current)
@@ -957,6 +1002,192 @@ function toParagraphs(lines: Line[], bodySize = 0): Paragraph[] {
   }
 
   return paragraphs
+}
+
+/**
+ * A chapter number and the chapter's name are one heading.
+ *
+ * A chapter opener sets the number on its own line, a good space above the
+ * title, both in the same display type in the same margin. Geometry reads that
+ * space as the end of a paragraph, so the contents list came out as "10", then
+ * "Informed Traders and Market Efficiency", then "12", then "Bluffers and…" —
+ * every chapter twice, and the bare number saying nothing at all.
+ *
+ * The join is deliberately narrow. The first paragraph must be *only* a
+ * number — a figure, a roman numeral, or a part's "Part IV" — and the second
+ * must be display type of the same size on the same page. Body type never
+ * qualifies, so a numbered list is untouched.
+ */
+const NUMBER_ALONE = /^(?:part\s+)?[0-9ivxlc]+[.:]?$/i
+/** How much two display sizes may differ and still be the same heading. */
+const SAME_TYPE = 0.2
+
+function joinNumberedTitles(paragraphs: Paragraph[], bodySize: number): Paragraph[] {
+  if (bodySize <= 0) return paragraphs
+
+  const display = (paragraph: Paragraph): boolean =>
+    paragraph.fontSize > bodySize * HEADING_RATIO
+
+  const fits = (number: Paragraph, title: Paragraph): boolean =>
+    number.page === title.page &&
+    display(number) &&
+    display(title) &&
+    NUMBER_ALONE.test(number.text) &&
+    !NUMBER_ALONE.test(title.text) &&
+    Math.abs(number.fontSize - title.fontSize) <= number.fontSize * SAME_TYPE
+
+  /*
+   * The scanner's leavings do not come between them.
+   *
+   * On half the openers in the book that prompted this, the text layer holds a
+   * mark read off the page's rule — "I>", "N", "D" — standing between the
+   * number and the title. It is not words, and it is not the title, so the
+   * search steps over it and leaves it where it is.
+   */
+  const debris = (paragraph: Paragraph, number: Paragraph): boolean =>
+    paragraph.page === number.page && !isWords(paragraph.text)
+
+  const taken = new Set<Paragraph>()
+  const joined: Paragraph[] = []
+  for (let at = 0; at < paragraphs.length; at += 1) {
+    const number = paragraphs[at]!
+    if (taken.has(number)) continue
+    joined.push(number)
+    if (!display(number) || !NUMBER_ALONE.test(number.text)) continue
+
+    let ahead = at + 1
+    while (ahead < paragraphs.length && debris(paragraphs[ahead]!, number)) ahead += 1
+    const title = paragraphs[ahead]
+    if (!title || !fits(number, title)) continue
+
+    // One space joins them, so every offset in the second half moves by that
+    // much. A link is a character range, and this is where the range would be
+    // lost if the shift were skipped.
+    const shift = number.text.length + 1
+    number.text = `${number.text} ${title.text}`
+    number.lineCount += title.lineCount
+    number.right = Math.max(number.right, title.right)
+    for (const part of title.parts) {
+      number.parts.push({ line: part.line, offset: part.offset + shift })
+    }
+    taken.add(title)
+  }
+
+  return joined
+}
+
+// --- Repairing a scanned heading --------------------------------------------
+
+/**
+ * What a scanner misreads in display type, and how to know when it has.
+ *
+ * A scanned book's text layer is the scanner's reading of the page, and the
+ * big type on a chapter opener is where it reads worst. This book's contents
+ * list said "flcknowledgments", "Ualue Traders", "Uolatility" and "Performance
+ * Eualuation" — a display "A" taken for the "fl" ligature, and a "V" taken for
+ * a "U", which is what the two look like in an old face.
+ *
+ * Correcting a scan is guesswork, and guesswork that rewrites a book is not
+ * worth having. So the guess is checked against the book itself: a word is
+ * only repaired when the repaired form is a word this book uses **in its body
+ * text**, and the damaged form is not. The body is set small and reads
+ * cleanly, which is the whole reason it can serve as the dictionary.
+ *
+ * That check is what makes this safe. "flow" is a word the book uses, so it is
+ * never touched. "under" is a word the book uses, so it is never touched.
+ * Nothing can be invented, because nothing is accepted that the book does not
+ * already say somewhere else.
+ *
+ * Counted, not merely looked up. A book's own contents page is set small
+ * enough to pass for body text and carries the same damage as the openers —
+ * "Uolatility" sits in this one's — so a plain lookup finds the broken word in
+ * the dictionary and leaves it broken. The repair has to be the commoner of
+ * the two by some distance: "volatility" appears hundreds of times, the
+ * misreading twice.
+ *
+ * One letter at a time, never all of them: "Eualuation" has two "u"s and only
+ * the first is wrong, so replacing both would give "Evalvation" and the check
+ * would — correctly — throw it away.
+ *
+ * Headings only. The body does not need it and must not be rewritten on a
+ * guess, however well checked.
+ */
+const WORD_RUN = /\p{L}+/gu
+
+function misreadings(word: string): string[] {
+  const tries: string[] = []
+  if (/^fl/.test(word)) tries.push(`A${word.slice(2)}`)
+  for (let at = 0; at < word.length; at += 1) {
+    const letter = word[at]
+    if (letter !== 'U' && letter !== 'u') continue
+    tries.push(`${word.slice(0, at)}${letter === 'U' ? 'V' : 'v'}${word.slice(at + 1)}`)
+  }
+  return tries
+}
+
+/** How often a repaired word must appear before it is trusted at all. */
+const ENOUGH_EVIDENCE = 3
+
+/** Every word the book sets in body type, counted. That text is the one we trust. */
+function proseWords(lines: readonly Line[], bodySize: number): Map<string, number> {
+  const words = new Map<string, number>()
+  for (const line of lines) {
+    if (isDisplay(line, bodySize)) continue
+    for (const match of line.text.matchAll(WORD_RUN)) {
+      const word = match[0].toLowerCase()
+      words.set(word, (words.get(word) ?? 0) + 1)
+    }
+  }
+  return words
+}
+
+/**
+ * Scanner leavings standing between the words of a heading.
+ *
+ * The text layer holds marks read off the rules and decorations on the page —
+ * "I>", "N", "D", "1>" — and on a chapter opener one often lands between the
+ * number and the title, so the contents list reads "13 I> Dealers".
+ *
+ * Only a token with another token on each side of it goes, which is what keeps
+ * a real title whole: "Trade" at the end of "The Benefits of Trade" is never
+ * considered, and neither is "Part" at the start. And a lone "A" or "I" stays,
+ * because those are words.
+ */
+const DEBRIS_MARK = /[^\p{L}\p{N}'’,.:;&/()\-–—]/u
+const REAL_LETTER = /^[AaI]$/
+
+function isDebrisToken(token: string): boolean {
+  if (DEBRIS_MARK.test(token)) return true
+  return token.length === 1 && /\p{L}/u.test(token) && !REAL_LETTER.test(token)
+}
+
+/** Put a scanned heading back together, as far as the book's own words allow. */
+function repairHeading(text: string, words: ReadonlyMap<string, number>): string {
+  const tokens = text.split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return text
+
+  const kept = tokens.filter(
+    (token, at) => at === 0 || at === tokens.length - 1 || !isDebrisToken(token),
+  )
+
+  const seen = (word: string): number => words.get(word.toLowerCase()) ?? 0
+
+  const mended = kept.map((token) =>
+    token.replace(WORD_RUN, (word) => {
+      const as_written = seen(word)
+      let best = word
+      let bestSeen = Math.max(as_written, ENOUGH_EVIDENCE - 1)
+      for (const candidate of misreadings(word)) {
+        if (seen(candidate) > bestSeen) {
+          best = candidate
+          bestSeen = seen(candidate)
+        }
+      }
+      return best
+    }),
+  )
+
+  return mended.join(' ')
 }
 
 // --- Public API -------------------------------------------------------------
@@ -1266,7 +1497,7 @@ export function pdfPagesToBlocks(
   if (content.length === 0) return []
 
   const body = bodyFontSize(content)
-  const paragraphs = toParagraphs(content, body)
+  const paragraphs = joinNumberedTitles(toParagraphs(content, body), body)
 
   /*
    * The publisher's own answer, where the file carries one.
@@ -1345,7 +1576,7 @@ export function pdfPagesToBlocks(
 
   const couldBeHeading = (paragraph: Paragraph): boolean =>
     canBeHeading(paragraph) &&
-    paragraph.lineCount <= MAX_HEADING_LINES &&
+    (paragraph.marginal === true || paragraph.lineCount <= MAX_HEADING_LINES) &&
     paragraph.text.length <= MAX_HEADING_CHARS &&
     paragraph.fontSize > body * HEADING_RATIO
 
@@ -1386,10 +1617,18 @@ export function pdfPagesToBlocks(
     return label ? { kind: 'prose', label, text: paragraph.text } : { kind: 'prose', text: paragraph.text }
   }
 
+  // See `repairHeading`. Built from `lines`, not `content`, so the running
+  // heads count: they are set in body type and they carry words the prose may
+  // never repeat — "ACKNOWLEDGMENTS" among them.
+  const words = proseWords(lines, body)
+  const headingText = (paragraph: Paragraph): string => repairHeading(paragraph.text, words)
+
   const blockOf = (paragraph: Paragraph): Block => {
     if (fromOutline) {
       const level = fromOutline.get(paragraph)
-      if (level !== undefined) return { kind: 'heading', level, text: paragraph.text }
+      if (level !== undefined) {
+        return { kind: 'heading', level, text: headingText(paragraph) }
+      }
 
       /*
        * A line the outline does not name, set larger than the body.
@@ -1419,7 +1658,7 @@ export function pdfPagesToBlocks(
     const size = Math.round(paragraph.fontSize * 2) / 2
     const rank = headingSizes.indexOf(size)
     if (couldBeHeading(paragraph) && rank !== -1) {
-      return { kind: 'heading', level: Math.min(rank + 1, 6), text: paragraph.text }
+      return { kind: 'heading', level: Math.min(rank + 1, 6), text: headingText(paragraph) }
     }
     // PDF carries no structural markup, so everything else is prose. *Tables*
     // are still geometry here, not tags, and recognising them would mean
