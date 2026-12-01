@@ -61,6 +61,8 @@ interface Line {
   measure: number
   /** The left edge of the same column. With `measure`, it gives the margins. */
   columnLeft: number
+  /** The widest hole inside the line. See `ROW_GAP`. */
+  gap: number
   fontSize: number
   page: number
 }
@@ -76,6 +78,22 @@ const PARAGRAPH_GAP = 1.6
 const INDENT = 0.8
 /** A line ending this far short of the column edge is a paragraph's last line. */
 const SHORT_LINE = 0.85
+/**
+ * A hole this wide inside a line, in multiples of its type size, makes it a row
+ * rather than a sentence.
+ *
+ * A contents entry is a title, a stretch of nothing, and a page number. Set a
+ * column of them and every line reaches the same right-hand edge, so the
+ * short-line test — which asks whether a line stopped early — never fires, and
+ * the whole contents page reflows into one paragraph: "1 Introduction 3 2
+ * Trading Stories 11 3 The Trading Industry 32 …".
+ *
+ * The hole is what gives it away. Justification stretches the spaces in a line
+ * of prose by a fraction of their width; it never leaves a gap several words
+ * wide in the middle. A line with one of those is a row of a table, and a row
+ * ends where it ends.
+ */
+const ROW_GAP = 4
 /** Font this much larger than body text is a heading. */
 const HEADING_RATIO = 1.15
 
@@ -94,12 +112,13 @@ const HEADING_RATIO = 1.15
 const CENTRED_INSET = 1.5
 const CENTRED_SLACK = 2
 /**
- * Headings may wrap — real titles routinely run to two lines — but not further,
- * and not for long. Length is the better discriminator against the thing we're
- * guarding against, which is a large-set pull quote: titles are short, pull
- * quotes are sentences.
+ * Headings may wrap. Real titles routinely run to two lines, and a title
+ * stacked one word to a line in a chapter opener's margin runs to four — but
+ * not further, and not for long. Length is the better discriminator against
+ * the thing we're guarding against, which is a large-set pull quote: titles
+ * are short, pull quotes are sentences.
  */
-const MAX_HEADING_LINES = 2
+const MAX_HEADING_LINES = 4
 const MAX_HEADING_CHARS = 120
 /**
  * A line that opens a list item, however large it was set.
@@ -121,6 +140,24 @@ const LIST_MARKER = /^(?:[•◦▪‣·∙*]|o)\s/
 const BULLET_LEVELS: ReadonlyArray<RegExp> = [/^[•·∙*]\s/, /^(?:o|◦)\s/, /^[▪‣]\s/]
 /** Past this length, a trailing full stop means a sentence rather than a title. */
 const HEADING_SENTENCE_CHARS = 40
+/**
+ * A heading is made of words. Scanner leavings are not.
+ *
+ * A scanned book carries an OCR text layer, and that layer reads the rules,
+ * borders and decorations on the page as well as the prose. What comes back is
+ * debris — `I>`, `,_, .`, `.8 - L.,`, `. . . 0 =` — set at whatever size the
+ * scanner guessed, which is often large. Judged on size alone every one of
+ * those becomes a title, and the contents list fills with lines that say
+ * nothing.
+ *
+ * Two tests on the characters themselves. Most of a heading is letters and
+ * digits, not punctuation. And a heading of one or two characters is a chapter
+ * number and nothing else: a book opens a chapter on a bare "1" or "II", never
+ * on a lone "P" or on a letter with a bracket stuck to it.
+ */
+const HEADING_WORD_SHARE = 0.6
+const SHORT_HEADING = /^(?:\p{N}+|[IVXivx]{1,2})\.?$/u
+const SHORT_HEADING_CHARS = 3
 /** A running header/footer must repeat on at least this share of pages. */
 const REPEAT_SHARE = 0.5
 /** …and on at least this many pages, so a 2-page document can't trigger it. */
@@ -135,16 +172,18 @@ const MARGIN_BAND = 0.12
  * change, so "however" can arrive as "how" + "ever" — but a genuine word gap
  * shows up as horizontal distance, which is what we test.
  */
-function joinItems(items: PdfTextItem[]): { text: string; spans: Span[] } {
+function joinItems(items: PdfTextItem[]): { text: string; spans: Span[]; gap: number } {
   const spans: Span[] = []
   let text = ''
   let previousRight: number | null = null
+  let widest = 0
 
   for (const item of items) {
     if (!item.str) continue
     const piece = item.str.replace(/\s+/g, ' ')
     if (previousRight !== null) {
       const gap = item.x - previousRight
+      widest = Math.max(widest, gap)
       const needsSpace = gap > item.height * 0.2 && !/\s$/.test(text) && !/^\s/.test(piece)
       if (needsSpace) text += ' '
     }
@@ -165,7 +204,7 @@ function joinItems(items: PdfTextItem[]): { text: string; spans: Span[] } {
     }
   }
 
-  return { text: text.trim(), spans }
+  return { text: text.trim(), spans, gap: widest }
 }
 
 /**
@@ -200,29 +239,136 @@ function dominantSize(items: PdfTextItem[]): number {
   return best > 0 ? best : Math.max(...items.map((item) => item.height))
 }
 
+/**
+ * Is this item the big opening letter of a chapter?
+ *
+ * A drop cap is one letter set three or four lines deep at the start of a
+ * paragraph. The PDF does not say so. It records one glyph, very tall, sitting
+ * on the baseline of the *last* line it reaches down to — so sorting by y puts
+ * the "M" of "Markets" two lines below the word it belongs to. The reader then
+ * opens the chapter on "arkets are fascinating", and meets the M again, adrift,
+ * in the middle of the next sentence.
+ *
+ * One letter only. Two-letter caps exist, but so do real one-word lines, and a
+ * wrong guess here moves characters into a sentence that never had them.
+ */
+const DROP_CAP_RATIO = 1.6
+
+function isDropCap(item: PdfTextItem, bodySize: number): boolean {
+  const text = item.str.trim()
+  return text.length === 1 && /\p{L}/u.test(text) && item.height >= bodySize * DROP_CAP_RATIO
+}
+
+/**
+ * The line a drop cap opens, or nothing when no line fits.
+ *
+ * Two tests, both read off the cap's own box. The line has to start inside the
+ * letter's vertical reach — between its baseline and its full height above it —
+ * and it has to begin just to the right of the letter, in the channel the cap
+ * indents the text into. Of the lines that qualify, the cap belongs to the
+ * topmost: that is where the word starts.
+ */
+function dropCapLine(cap: PdfTextItem, lines: Line[]): Line | null {
+  const capRight = cap.x + cap.width
+  let best: Line | null = null
+
+  for (const line of lines) {
+    const withinReach = line.y >= cap.y - cap.height * 0.1 && line.y <= cap.y + cap.height
+    const startsBeside = line.x >= cap.x + cap.width * 0.5 && line.x <= capRight + line.fontSize * 2
+    if (!withinReach || !startsBeside) continue
+    if (!best || line.y > best.y) best = line
+  }
+
+  return best
+}
+
+/** Put a drop cap back on the front of the line it opens. */
+function joinDropCap(cap: PdfTextItem, line: Line): void {
+  const head = cap.str.trim()
+  for (const span of line.spans) {
+    span.start += head.length
+    span.end += head.length
+  }
+  line.spans.unshift({ start: 0, end: head.length, x0: cap.x, x1: cap.x + cap.width })
+  // No space: the cap is the word's first letter, not a word of its own.
+  line.text = head + line.text
+  // The paragraph starts at the cap, not at the channel the cap indents into.
+  line.x = Math.min(line.x, cap.x)
+}
+
+/**
+ * Two kinds of type on one baseline are two pieces of text, not one line.
+ *
+ * Books hang a chapter title in the margin beside the opening paragraph. The
+ * last line of the title and the first line of the prose then sit on the same
+ * baseline, and grouping by baseline alone welds them: "Industry This chapter
+ * provides a brief survey…". The title loses its last word and the paragraph
+ * gains one.
+ *
+ * Both halves of the test are needed. A sharp jump in type size on its own is
+ * not enough — a footnote marker, a small-cap opening, a fraction all do that
+ * inside one line. A wide empty channel on its own is not enough either — a
+ * contents entry's leader dots make one. Together they mean two blocks of text
+ * that happen to share a baseline.
+ */
+const TYPE_BREAK_RATIO = 1.6
+const TYPE_BREAK_GAP = 2
+
+function cutByType(band: PdfTextItem[]): PdfTextItem[][] {
+  if (band.length < 2) return [band]
+
+  const ordered = [...band].sort((a, b) => a.x - b.x)
+  const cuts: PdfTextItem[][] = [[ordered[0]!]]
+
+  for (let at = 1; at < ordered.length; at += 1) {
+    const item = ordered[at]!
+    const before = ordered[at - 1]!
+    const smaller = Math.min(item.height, before.height)
+    const larger = Math.max(item.height, before.height)
+    const gap = item.x - (before.x + before.width)
+
+    if (smaller > 0 && larger >= smaller * TYPE_BREAK_RATIO && gap >= smaller * TYPE_BREAK_GAP) {
+      cuts.push([item])
+    } else {
+      cuts.at(-1)!.push(item)
+    }
+  }
+
+  return cuts
+}
+
 /** Group a set of items into lines, in reading order. */
 function toLines(items: PdfTextItem[], pageNumber: number): Line[] {
   if (items.length === 0) return []
 
+  // Held back from line grouping, then put on the front of the line each one
+  // opens. See `isDropCap`.
+  const bodySize = dominantSize(items)
+  const caps = items.filter((item) => isDropCap(item, bodySize))
+  const rest = caps.length > 0 ? items.filter((item) => !caps.includes(item)) : items
+  if (rest.length === 0) return toLines(caps, pageNumber)
+
   // Descending y: PDF's origin is the bottom-left, so the top of the page is
   // the *largest* y. Reading order is therefore high y to low.
-  const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x)
+  const sorted = [...rest].sort((a, b) => b.y - a.y || a.x - b.x)
 
-  const groups: PdfTextItem[][] = []
+  const bands: PdfTextItem[][] = []
   for (const item of sorted) {
-    const current = groups.at(-1)
+    const current = bands.at(-1)
     const reference = current?.[0]
     if (reference && Math.abs(reference.y - item.y) <= reference.height * LINE_TOLERANCE) {
       current.push(item)
     } else {
-      groups.push([item])
+      bands.push([item])
     }
   }
+
+  const groups = bands.flatMap(cutByType)
 
   const lines = groups
     .map((group) => {
       const ordered = [...group].sort((a, b) => a.x - b.x)
-      const { text, spans } = joinItems(ordered)
+      const { text, spans, gap } = joinItems(ordered)
       if (!text) return null
 
       return {
@@ -234,11 +380,21 @@ function toLines(items: PdfTextItem[], pageNumber: number): Line[] {
         // Both filled in below, once every line in this column is known.
         measure: 0,
         columnLeft: 0,
+        gap,
         fontSize: dominantSize(ordered),
         page: pageNumber,
       } satisfies Line
     })
     .filter((line): line is Line => line !== null)
+
+  for (const cap of caps) {
+    const line = dropCapLine(cap, lines)
+    // A cap with no line beside it was never a cap. Give it back as its own
+    // line, in its place, rather than dropping a letter out of the book.
+    if (line) joinDropCap(cap, line)
+    else lines.push(...toLines([cap], pageNumber))
+  }
+  if (caps.length > 0) lines.sort((one, two) => two.y - one.y || one.x - two.x)
 
   /*
    * How far a full line reaches in this column.
@@ -262,6 +418,31 @@ function toLines(items: PdfTextItem[], pageNumber: number): Line[] {
 }
 
 // --- Columns ----------------------------------------------------------------
+
+/**
+ * How much of the page's width each side must cover to count as a column.
+ *
+ * Counting items is not enough, and a contents page proves it. Set the entry
+ * titles down the left and the page numbers down the right, and the numbers
+ * look exactly like a column: dozens of items, all clearly right of centre,
+ * nothing straddling the middle. Split there and the book gets a page of
+ * titles followed by a page of bare numbers, with the longest titles — the only
+ * ones that reach past the centre — hoisted above both.
+ *
+ * Width tells the two apart. A real second column of prose carries full lines,
+ * so it covers something near half the page. A column of page numbers covers a
+ * few per cent of it. Two columns of text comfortably clear this bar; a leader
+ * column cannot come close.
+ */
+const COLUMN_SHARE = 0.25
+
+/** How far a set of items reaches from its leftmost edge to its rightmost. */
+function reach(items: PdfTextItem[]): number {
+  if (items.length === 0) return 0
+  const from = Math.min(...items.map((item) => item.x))
+  const to = Math.max(...items.map((item) => item.x + item.width))
+  return to - from
+}
 
 /**
  * Split a page into reading groups, detecting a two-column layout.
@@ -289,12 +470,46 @@ function splitColumns(items: PdfTextItem[], pageWidth: number): PdfTextItem[][] 
   // Full-width headings are expected; a page mostly made of them is not two
   // columns, it is one column with centred text.
   const mostlySplit = spanning.length <= items.length * 0.2
+  // …and each side has to be wide enough to hold prose. See `COLUMN_SHARE`.
+  const wide = reach(left) >= pageWidth * COLUMN_SHARE && reach(right) >= pageWidth * COLUMN_SHARE
 
-  if (!balanced || !mostlySplit) return [items]
+  if (!balanced || !mostlySplit || !wide) return [items]
 
   // Full-width text (a title, a spanning figure caption) reads before either
   // column, which is where it almost always sits on a real page.
   return [spanning, left, right].filter((group) => group.length > 0)
+}
+
+/**
+ * Read a chapter title out of the margin before the prose beside it.
+ *
+ * A common opener: the chapter title set large, stacked one word to a line,
+ * hanging in the left margin, with the first paragraph starting to the right
+ * of it and running *level with it*. Reading order by baseline alone then
+ * deals the two together, a title word at a time — "Orders", "and", "Order",
+ * the first half of the paragraph, "Properties", the rest of it.
+ *
+ * The column test cannot help: a stack of single words is far too narrow to
+ * count as a column, and loosening it there would split every contents page
+ * off its page numbers again.
+ *
+ * So it is read as what it is — display type standing entirely outside the
+ * text column. Those lines come first, in their own order, and the prose
+ * follows whole. A page with no prose on it is left alone: on a part title
+ * everything is display type, and there is no margin to be outside of.
+ */
+function liftMarginTitles(lines: Line[]): Line[] {
+  if (lines.length < 2) return lines
+
+  const bodySize = bodyFontSize(lines)
+  const prose = lines.filter((line) => !isDisplay(line, bodySize))
+  if (prose.length < SET_IN_TYPE) return lines
+
+  const textLeft = Math.min(...prose.map((line) => line.x))
+  const marginal = (line: Line): boolean => isDisplay(line, bodySize) && line.right < textLeft
+  if (!lines.some(marginal)) return lines
+
+  return [...lines.filter(marginal), ...lines.filter((line) => !marginal(line))]
 }
 
 // --- Running headers and footers --------------------------------------------
@@ -344,6 +559,139 @@ function stripFurniture(lines: Line[], pages: PdfPage[]): Line[] {
     const inMargin = line.y > page.height - band || line.y < band
     return !(inMargin && repeated.has(furnitureKey(line.text)))
   })
+}
+
+// --- Stamps -----------------------------------------------------------------
+
+/**
+ * A stamp is not a running head, and the margin test cannot see it.
+ *
+ * Scan shops and archives stamp their files. The one that prompted this writes
+ * "NEW STAMP" in 18-point type on nine pages of a 657-page book — over a
+ * contents page, in the white space under a paragraph, across a part title.
+ * `stripFurniture` lets it through twice over: it lands nowhere near the
+ * margins, and nine pages is far short of the half the running-head test
+ * demands. So it arrives as the largest text on those pages, becomes a title,
+ * and the reader's contents list says NEW STAMP four times.
+ *
+ * Three things separate a stamp from text that merely repeats:
+ *
+ * 1. It is short, and it repeats word for word.
+ * 2. It is set larger than the body. Small repeated lines are the book's own —
+ *    a recurring label in a table, a note under a figure.
+ * 3. It is **out of flow on a page that is set in type**. This is the test that
+ *    does the work, and both halves of it matter.
+ *
+ *    Out of flow means nothing lines up with it: whatever shares its height
+ *    sits off to one side, and whatever sits under it is half a page away. A
+ *    real repeated heading — "Exercises" at the end of every chapter — fails
+ *    that at once, because it has prose a line or two under it.
+ *
+ *    Set in type means the page is a page of the book, not a display page. A
+ *    half-title carries three lines in large type with air around them, so
+ *    *everything* on it is out of flow — and the book's own title, which
+ *    stands on the half-title and on the title page both, would be read as a
+ *    stamp and deleted. Display pages therefore do not vote.
+ *
+ * A line has to fail on most of its pages, not on one, so a genuine heading
+ * that happens to end a page once is safe.
+ */
+const STAMP_CHARS = 40
+/** How far above or below a line its neighbour sits, in multiples of its size. */
+const IN_FLOW_NEAR = 0.9
+const IN_FLOW_FAR = 2.6
+/** Lines of body type that make a page a page of the book, not a display page. */
+const SET_IN_TYPE = 5
+
+/** Is there text directly above or below this item, a normal line's step away? */
+function inFlow(item: PdfTextItem, onPage: readonly PdfTextItem[]): boolean {
+  return onPage.some((other) => {
+    if (other === item) return false
+    const gap = Math.abs(other.y - item.y)
+    if (gap < item.height * IN_FLOW_NEAR || gap > item.height * IN_FLOW_FAR) return false
+    // Directly above or below, not alongside.
+    return other.x < item.x + item.width && other.x + other.width > item.x
+  })
+}
+
+/**
+ * Drop stamped-on text: the same large line, over and over, in no column.
+ *
+ * Done on the glyphs, before anything is grouped into lines. A stamp is drawn
+ * over the finished page, so it can land on the same baseline as the book's
+ * own text — on one page here it shares a baseline with a chapter number, and
+ * removing it line by line would have left "3 NEW STAMP" behind as the
+ * chapter's title.
+ */
+function stripStamps(pages: PdfPage[]): PdfPage[] {
+  if (pages.length < REPEAT_MINIMUM) return pages
+
+  const body = itemBodySize(pages)
+  if (body <= 0) return pages
+  const big = (item: PdfTextItem): boolean => item.height > body * HEADING_RATIO
+
+  const seen = new Map<string, { pages: Set<number>; loose: number; total: number }>()
+  pages.forEach((page, index) => {
+    // A display page does not vote. See `SET_IN_TYPE`.
+    if (page.items.filter((item) => !big(item)).length < SET_IN_TYPE) return
+
+    for (const item of page.items) {
+      const key = item.str.trim()
+      if (!key || key.length > STAMP_CHARS || !big(item)) continue
+
+      const record = seen.get(key) ?? { pages: new Set<number>(), loose: 0, total: 0 }
+      record.pages.add(index)
+      record.total += 1
+      if (!inFlow(item, page.items)) record.loose += 1
+      seen.set(key, record)
+    }
+  })
+
+  const stamps = new Set(
+    [...seen.entries()]
+      .filter(([, record]) => record.pages.size >= REPEAT_MINIMUM && record.loose > record.total / 2)
+      .map(([key]) => key),
+  )
+  if (stamps.size === 0) return pages
+
+  return pages.map((page) => ({
+    ...page,
+    items: page.items.filter((item) => !stamps.has(item.str.trim())),
+  }))
+}
+
+/** The body type size, read off the glyphs rather than off finished lines. */
+function itemBodySize(pages: readonly PdfPage[]): number {
+  const weights = new Map<number, number>()
+  for (const page of pages) {
+    for (const item of page.items) {
+      const length = item.str.trim().length
+      if (length === 0) continue
+      const size = Math.round(item.height * 2) / 2
+      weights.set(size, (weights.get(size) ?? 0) + length)
+    }
+  }
+
+  let best = 0
+  let bestWeight = -1
+  for (const [size, weight] of weights) {
+    if (weight > bestWeight) {
+      best = size
+      bestWeight = weight
+    }
+  }
+  return best
+}
+
+/** Does this line read as words rather than scanner debris? See `SHORT_HEADING`. */
+function isWords(text: string): boolean {
+  const solid = [...text].filter((character) => !/\s/.test(character))
+  if (solid.length === 0) return false
+
+  if (solid.length < SHORT_HEADING_CHARS) return SHORT_HEADING.test(text.trim())
+
+  const letters = solid.filter((character) => /[\p{L}\p{N}]/u.test(character)).length
+  return letters >= solid.length * HEADING_WORD_SHARE
 }
 
 // --- Body font size ---------------------------------------------------------
@@ -416,6 +764,15 @@ interface Paragraph {
 const ENDS_SENTENCE = /[.!?…:;»"”'’)\]]$/
 const OPENS_LOWER = /^\p{Ll}/u
 
+/**
+ * Is this line set in display type — a title, not prose?
+ *
+ * Only meaningful once the body size is known, so it answers no when it is not.
+ */
+function isDisplay(line: Line, bodySize: number): boolean {
+  return bodySize > 0 && line.fontSize > bodySize * HEADING_RATIO
+}
+
 /** Did this line stop before its sentence did? */
 function runsOn(text: string): boolean {
   return text.length > 0 && !ENDS_SENTENCE.test(text)
@@ -436,7 +793,7 @@ function appendLine(text: string, next: string): string {
   return `${text} ${next}`
 }
 
-function toParagraphs(lines: Line[]): Paragraph[] {
+function toParagraphs(lines: Line[], bodySize = 0): Paragraph[] {
   const paragraphs: Paragraph[] = []
   let current: Paragraph | null = null
   let previous: Line | null = null
@@ -468,7 +825,16 @@ function toParagraphs(lines: Line[]): Paragraph[] {
           // The previous line stopped well short of the column edge, so it
           // ended a paragraph rather than wrapping. The edge is the column's
           // own measure — see `Line.measure`.
-          previous.right < previous.measure * SHORT_LINE))
+          //
+          // Display type is exempt. A line of a chapter title is short because
+          // the title is short, not because the paragraph ended, so measuring
+          // it against the width of the prose below broke every stacked title
+          // into one paragraph per line — and the contents list then read
+          // "The", "Trading", "Industry".
+          (!isDisplay(previous, bodySize) && previous.right < previous.measure * SHORT_LINE) ||
+          // One of the two lines is a row of a table, not a sentence. See `ROW_GAP`.
+          previous.gap > previous.fontSize * ROW_GAP ||
+          line.gap > line.fontSize * ROW_GAP))
 
     if (breaks || current === null) {
       current = {
@@ -794,15 +1160,22 @@ export function pdfPagesToBlocks(
   outline: readonly PdfOutlineEntry[] = [],
   areas: readonly PdfLinkArea[] = [],
 ): Block[] {
-  const lines = pages.flatMap((page, index) => {
-    const items = page.items.filter((item) => item.str.trim() !== '')
-    return splitColumns(items, page.width).flatMap((group) => toLines(group, index + 1))
-  })
+  const clean = stripStamps(
+    pages.map((page) => ({
+      ...page,
+      items: page.items.filter((item) => item.str.trim() !== ''),
+    })),
+  )
+  const lines = clean.flatMap((page, index) =>
+    liftMarginTitles(
+      splitColumns(page.items, page.width).flatMap((group) => toLines(group, index + 1)),
+    ),
+  )
   const content = stripFurniture(lines, pages)
   if (content.length === 0) return []
 
   const body = bodyFontSize(content)
-  const paragraphs = toParagraphs(content)
+  const paragraphs = toParagraphs(content, body)
 
   /*
    * The publisher's own answer, where the file carries one.
@@ -872,6 +1245,7 @@ export function pdfPagesToBlocks(
   const readsAsHeading = (text: string): boolean => {
     if (LIST_MARKER.test(text)) return false
     if (/\.$/.test(text) && text.length > HEADING_SENTENCE_CHARS) return false
+    if (!isWords(text)) return false
     return true
   }
 

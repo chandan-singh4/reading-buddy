@@ -761,3 +761,197 @@ describe('pdfPagesToBlocks — the links a PDF carries', () => {
     expect(blocks[0].ids).toBeUndefined()
   })
 })
+
+describe('a contents page is not two columns', () => {
+  /** Entry title on the left, page number on the right, as a contents page sets it. */
+  const entry = (title: string, number: string, fromTop: number): PdfTextItem[] => [
+    line(title, fromTop, { x: 60, width: title.length * 5 }),
+    line(number, fromTop, { x: 520, width: 14 }),
+  ]
+
+  const contents = (): PdfPage =>
+    page([
+      ...entry('1 Introduction', '3', 100),
+      ...entry('2 Trading Stories', '11', 112),
+      ...entry('3 The Trading Industry', '32', 124),
+      // Long enough to reach past the middle of the page.
+      ...entry('10 Informed Traders and Market Efficiency', '222', 136),
+      ...entry('11 Order Anticipators', '245', 148),
+    ])
+
+  it('keeps each entry with its own page number', () => {
+    expect(textsOf([contents()])).toEqual([
+      '1 Introduction 3',
+      '2 Trading Stories 11',
+      '3 The Trading Industry 32',
+      '10 Informed Traders and Market Efficiency 222',
+      '11 Order Anticipators 245',
+    ])
+  })
+
+  it('does not hoist the entries that reach past the middle', () => {
+    const texts = textsOf([contents()])
+    expect(texts[0]).toBe('1 Introduction 3')
+  })
+
+  it('still splits a real two-column page, where both sides carry full lines', () => {
+    const texts = textsOf([
+      page([
+        line('Left column line one goes here', 100, { x: 40, width: 220 }),
+        line('Right column line one goes here', 100, { x: 330, width: 220 }),
+        line('Left column line two goes here', 112, { x: 40, width: 220 }),
+        line('Right column line two goes here', 112, { x: 330, width: 220 }),
+        line('Left column line three.', 124, { x: 40, width: 220 }),
+        line('Right column line three.', 124, { x: 330, width: 220 }),
+      ]),
+    ])
+    const joined = texts.join(' | ')
+    expect(joined.indexOf('Left column line three')).toBeLessThan(
+      joined.indexOf('Right column line one'),
+    )
+  })
+})
+
+describe('drop caps', () => {
+  /**
+   * A drop cap, as a PDF records one: a single large letter whose baseline is
+   * the *last* line it reaches down to, not the first.
+   */
+  const cap = (letter: string, fromTop: number): PdfTextItem => ({
+    str: letter,
+    x: LEFT,
+    y: PAGE_HEIGHT - fromTop,
+    width: 22,
+    height: BODY * 3,
+  })
+
+  it('puts the letter back on the front of the word it opens', () => {
+    const texts = textsOf([
+      page([
+        cap('M', 124),
+        line('arkets are fascinating. They change as', 100, { x: 80, width: 300 }),
+        line('prices adjust to new information, and as', 112, { x: 80, width: 300 }),
+        line('new technologies evolve.', 124, { x: 80, width: 300 }),
+      ]),
+    ])
+    expect(texts[0]).toBe(
+      'Markets are fascinating. They change as prices adjust to new information, and as new technologies evolve.',
+    )
+  })
+
+  it('keeps a large lone letter that opens no line', () => {
+    const texts = textsOf([
+      page([cap('A', 100), line('A paragraph well below it.', 300, { width: 200 })]),
+    ])
+    expect(texts).toEqual(['A', 'A paragraph well below it.'])
+  })
+})
+
+describe('a stamp laid over the page', () => {
+  const stamped = (fromTop: number, extra: PdfTextItem[] = []): PdfPage =>
+    page([
+      line('NEW STAMP', fromTop, { x: 150, size: BODY * 1.8, width: 110 }),
+      line('A page of ordinary prose that runs on', 300, { width: 300 }),
+      line('across several lines of body type, so', 312, { width: 300 }),
+      line('the page counts as set in type rather', 324, { width: 300 }),
+      line('than as a display page with air on it', 336, { width: 300 }),
+      line('and nothing else at all to read here.', 348, { width: 300 }),
+      ...extra,
+    ])
+
+  it('drops text that repeats, large and out of flow, across pages', () => {
+    const texts = textsOf([stamped(100), stamped(500), stamped(60)])
+    expect(texts.join(' ')).not.toContain('NEW STAMP')
+  })
+
+  it('keeps it when it only appears twice', () => {
+    expect(textsOf([stamped(100), stamped(500)]).join(' ')).toContain('NEW STAMP')
+  })
+
+  it('keeps a repeated heading that has prose under it', () => {
+    const chapterEnd = (): PdfPage =>
+      page([
+        line('Exercises', 100, { x: LEFT, size: BODY * 1.8, width: 90 }),
+        line('1. The first question to answer here.', 120, { width: 300 }),
+        line('2. The second question to answer now.', 132, { width: 300 }),
+        line('3. The third question to answer next.', 144, { width: 300 }),
+        line('4. The fourth question to answer last.', 156, { width: 300 }),
+        line('5. The fifth question to answer, done.', 168, { width: 300 }),
+      ])
+    expect(textsOf([chapterEnd(), chapterEnd(), chapterEnd()]).join(' ')).toContain('Exercises')
+  })
+})
+
+describe('a title hanging in the margin', () => {
+  /** A chapter opener: the title stacked at the left, the prose beside it. */
+  const opener = (): PdfPage =>
+    page([
+      line('Orders', 100, { x: 40, size: BODY * 1.8, width: 34 }),
+      line('and', 120, { x: 40, size: BODY * 1.8, width: 19 }),
+      line('Order', 140, { x: 40, size: BODY * 1.8, width: 29 }),
+      line('Properties', 160, { x: 40, size: BODY * 1.8, width: 53 }),
+      line('Orders are trade instructions. They say', 140, { x: 150, width: 300 }),
+      line('what traders want to trade, and on what', 152, { x: 150, width: 300 }),
+      line('terms they are willing to trade it. Traders', 164, { x: 150, width: 300 }),
+      line('issue orders when they cannot be there', 176, { x: 150, width: 300 }),
+      line('to negotiate their own trades.', 188, { x: 150, width: 240 }),
+    ])
+
+  it('reads the title whole, before the paragraph beside it', () => {
+    const blocks = pdfPagesToBlocks([opener()])
+    expect(blocks[0]).toEqual({ kind: 'heading', level: 1, text: 'Orders and Order Properties' })
+    expect(blocks[1].text).toBe(
+      'Orders are trade instructions. They say what traders want to trade, and on what terms they are willing to trade it. Traders issue orders when they cannot be there to negotiate their own trades.',
+    )
+  })
+})
+
+describe('headings have to read as words', () => {
+  /** A scanned page: real prose, plus what the scanner read off the furniture. */
+  const scanned = (junk: string): PdfPage =>
+    page([
+      line(junk, 100, { x: 40, size: BODY * 1.8, width: 30 }),
+      line('A page of plain prose that runs on for', 200, { width: 300 }),
+      line('two lines and ends with a full stop.', 212, { width: 300 }),
+    ])
+
+  const kindOf = (junk: string) => pdfPagesToBlocks([scanned(junk)])[0].kind
+
+  it('drops scanner debris set in large type', () => {
+    expect(kindOf('I>')).toBe('prose')
+    expect(kindOf(',_, .')).toBe('prose')
+    expect(kindOf('.8 - L.,')).toBe('prose')
+    expect(kindOf('. . . 0 =')).toBe('prose')
+    expect(kindOf('P')).toBe('prose')
+  })
+
+  it('keeps a bare chapter number, and a real title', () => {
+    expect(kindOf('1')).toBe('heading')
+    expect(kindOf('II')).toBe('heading')
+    expect(kindOf('Dealers')).toBe('heading')
+  })
+})
+
+describe('a line with a hole in it is a row', () => {
+  it('ends the entry, even when it reaches the measure', () => {
+    const texts = textsOf([
+      page([
+        line('Chapter one title', 100, { x: 60, width: 90 }),
+        line('3', 100, { x: 500, width: 10 }),
+        line('Chapter two title', 112, { x: 60, width: 90 }),
+        line('11', 112, { x: 500, width: 14 }),
+      ]),
+    ])
+    expect(texts).toEqual(['Chapter one title 3', 'Chapter two title 11'])
+  })
+
+  it('leaves ordinary prose alone', () => {
+    const texts = textsOf([
+      page([
+        line('A sentence that carries on', 100, { width: 300 }),
+        line('across a second line and stops.', 112, { width: 300 }),
+      ]),
+    ])
+    expect(texts).toEqual(['A sentence that carries on across a second line and stops.'])
+  })
+})

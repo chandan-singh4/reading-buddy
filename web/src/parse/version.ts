@@ -613,4 +613,35 @@
  *
  * Every book on a shelf re-parses on this bump.
  */
-export const PARSER_VERSION = 39
+/**
+ * 40 — six repairs to the PDF pass, found in one scanned textbook.
+ *
+ * **A contents page is no longer read as two columns.** A column of page
+ * numbers down the right looked exactly like a second column of text, so the
+ * page came out as a list of titles followed by a list of bare numbers, with
+ * the longest titles hoisted above both. A column now has to be wide enough to
+ * hold prose.
+ *
+ * **A contents entry no longer runs into the next one.** Every entry reaches
+ * the same right-hand edge, so nothing said where one stopped. A line with a
+ * hole several words wide in the middle of it is a row, not a sentence.
+ *
+ * **A drop cap goes back on the front of its word.** A PDF puts the big opening
+ * letter on the baseline of the last line it reaches down to, so the chapter
+ * opened on "arkets are fascinating" and met the M again two lines later.
+ *
+ * **A chapter title hanging in the margin is read before the prose beside it.**
+ * It used to be dealt out a word at a time between the halves of the first
+ * paragraph.
+ *
+ * **Stamped-on text is dropped.** A scan shop had written "NEW STAMP" over nine
+ * pages in large type. It was the biggest text on those pages, so it became a
+ * title, and the contents list said NEW STAMP four times.
+ *
+ * **A heading has to read as words.** A scanned book's text layer holds what
+ * the scanner read off the rules and decorations — "I>", ",_, .", ". . . 0 =" —
+ * often in large type. Judged on size alone, every one became a title.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+export const PARSER_VERSION = 40
