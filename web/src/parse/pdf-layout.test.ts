@@ -955,3 +955,72 @@ describe('a line with a hole in it is a row', () => {
     expect(texts).toEqual(['A sentence that carries on across a second line and stops.'])
   })
 })
+
+describe('running heads, recognised by where they sit', () => {
+  /** A page of prose, with whatever furniture the test puts around it. */
+  const body = (): PdfTextItem[] => [
+    line('A page of prose that carries on for', 120, { width: 300 }),
+    line('several lines of ordinary body type', 132, { width: 300 }),
+    line('so that the body size is never in', 144, { width: 300 }),
+    line('any doubt at all on this page here,', 156, { width: 300 }),
+    line('and the page is plainly set in type.', 168, { width: 300 }),
+  ]
+
+  /** Small type, high in the top margin, clear of the text. */
+  const head = (text: string): PdfTextItem =>
+    line(text, 50, { x: 300, size: 8, width: 120 })
+
+  it('drops a head whose words change on every page', () => {
+    const texts = textsOf([
+      page([head('CHAPTER 1 INTRODUCTION • 5'), ...body()]),
+      page([head('6 • TRADING AND EXCHANGES'), ...body()]),
+      page([head('CHAPTER 2 TRADING STORIES • 13'), ...body()]),
+      page([head('14 • TRADING AND EXCHANGES'), ...body()]),
+    ])
+    expect(texts.join(' ')).not.toContain('TRADING AND EXCHANGES')
+    expect(texts.join(' ')).not.toContain('CHAPTER')
+    expect(texts.join(' ')).toContain('A page of prose')
+  })
+
+  it('keeps a chapter title at the head of a page, because it is large', () => {
+    const texts = textsOf([
+      page([head('6 • TRADING AND EXCHANGES'), ...body()]),
+      page([head('8 • TRADING AND EXCHANGES'), ...body()]),
+      page([line('Brokers', 50, { size: 18, width: 70 }), ...body()]),
+      page([head('12 • TRADING AND EXCHANGES'), ...body()]),
+    ])
+    expect(texts.join(' ')).not.toContain('TRADING AND EXCHANGES')
+    expect(texts).toContain('Brokers')
+  })
+
+  it('keeps a note under a table, because the foot is not used page after page', () => {
+    const note = line('Sources: Exchange fact books and personal correspondence.', 740, {
+      size: 8,
+      width: 300,
+    })
+    const texts = textsOf([
+      page([head('6 • TRADING AND EXCHANGES'), ...body()]),
+      page([head('8 • TRADING AND EXCHANGES'), ...body(), note]),
+      page([head('10 • TRADING AND EXCHANGES'), ...body()]),
+      page([head('12 • TRADING AND EXCHANGES'), ...body()]),
+    ])
+    expect(texts.join(' ')).toContain('Sources: Exchange fact books')
+  })
+
+  it('drops the page numbers when every page carries one', () => {
+    const foot = (number: string) => line(number, 740, { x: 300, size: 8, width: 12 })
+    const texts = textsOf([
+      page([...body(), foot('11')]),
+      page([...body(), foot('12')]),
+      page([...body(), foot('13')]),
+      page([...body(), foot('14')]),
+    ])
+    expect(texts.join(' ')).not.toContain('11')
+    expect(texts.join(' ')).toContain('A page of prose')
+  })
+
+  it('leaves a book with no furniture alone', () => {
+    const texts = textsOf([page(body()), page(body()), page(body())])
+    expect(texts.join(' ')).toContain('A page of prose')
+  })
+})

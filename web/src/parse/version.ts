@@ -644,4 +644,27 @@
  *
  * Every book on a shelf re-parses on this bump.
  */
-export const PARSER_VERSION = 40
+/**
+ * 41 — the running heads, which version 40 left in the prose.
+ *
+ * A reader met "…Morris Mendelson viii • ACKNOWLEDGMENTS" in the middle of a
+ * paragraph. A line carried over a page turn joins the paragraph it continues,
+ * and the head of the next page sits exactly at that join.
+ *
+ * `stripFurniture` asks whether the same words come back in the margin on half
+ * the pages. This book gives it neither half. Its left-hand head is the book's
+ * title and its right-hand head is the chapter's, so each reaches only about
+ * half the pages — the title head covered 41% and missed by nine points. And
+ * the chapter head names its own chapter, so the words change every chapter
+ * and it covered 2% at best.
+ *
+ * `stripRunningHeads` asks about the position instead: the outermost line in a
+ * margin band, standing clear of the text, set in body size or smaller, short
+ * enough to be a label — on a page that is actually set in type, and only
+ * where the book does it page after page. The heads of this book qualified on
+ * 90% of pages and went. Its feet qualified on 9% and stayed, which is right:
+ * those are the source notes under its tables.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+export const PARSER_VERSION = 41

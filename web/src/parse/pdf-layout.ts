@@ -561,6 +561,97 @@ function stripFurniture(lines: Line[], pages: PdfPage[]): Line[] {
   })
 }
 
+/**
+ * A running head the repeat test cannot see.
+ *
+ * `stripFurniture` above asks whether the same words come back on half the
+ * pages. A great many books never give it that. This one gives it neither
+ * half:
+ *
+ * - The left-hand head is the book's title and the right-hand head is the
+ *   chapter's, so each lands on about *half* the pages. The title head covered
+ *   41% of this book and missed the bar by nine points.
+ * - The chapter head names its own chapter, so the words change every chapter.
+ *   It covered 2% at best and could never pass on any bar.
+ *
+ * The reader met the result in the middle of a paragraph — "…Morris Mendelson
+ * viii • ACKNOWLEDGMENTS" — because a line carried over a page turn joins the
+ * paragraph it continues, and the head sits at the join.
+ *
+ * So this asks about the *position* instead of the words, which is how a person
+ * recognises a running head without reading it:
+ *
+ * 1. It is the outermost line in the top or bottom margin band.
+ * 2. It stands clear of the text — a gap wider than a line of body type.
+ * 3. It is set in body size or smaller. This is what keeps a chapter opener
+ *    safe: a title at the head of a page is detached too, but it is large.
+ * 4. It is a label, not a sentence.
+ *
+ * And the band only counts when the book does it **page after page**. That last
+ * test is what separates a running foot from a table's source note, which is
+ * also small, also detached and also at the foot — but only under a table. The
+ * feet of this book qualified on 9% of pages and were left alone; its heads
+ * qualified on 90% and went.
+ *
+ * Only pages set in type are asked, and only they are counted. A page holding
+ * a line or two has margins everywhere and says nothing about where this book
+ * puts its furniture — judge a note on one of those and it looks exactly like
+ * a running head.
+ */
+const RUNNING_SHARE = 0.5
+/** How far a running head stands clear of the text, in body-type sizes. */
+const RUNNING_DETACHED = 1.6
+/** Past this length a line in the margin is prose that ran into it. */
+const RUNNING_CHARS = 80
+
+/** Is this line a label standing clear of the text, in the margin? */
+function standsApart(line: Line, neighbour: Line, bodySize: number): boolean {
+  if (line.fontSize > bodySize) return false
+  if (line.text.length > RUNNING_CHARS) return false
+  return Math.abs(line.y - neighbour.y) > bodySize * RUNNING_DETACHED
+}
+
+/** Drop the running heads and feet a book repeats by position. */
+function stripRunningHeads(lines: Line[], pages: PdfPage[]): Line[] {
+  if (pages.length < REPEAT_MINIMUM) return lines
+
+  const bodySize = bodyFontSize(lines)
+  if (bodySize <= 0) return lines
+
+  const byPage = new Map<number, Line[]>()
+  for (const line of lines) byPage.set(line.page, [...(byPage.get(line.page) ?? []), line])
+
+  const heads = new Set<Line>()
+  const feet = new Set<Line>()
+  let asked = 0
+  for (const [number, onPage] of byPage) {
+    const page = pages[number - 1]
+    if (!page || onPage.length < SET_IN_TYPE) continue
+    asked += 1
+    const band = page.height * MARGIN_BAND
+
+    // Down the page: PDF's origin is the bottom-left, so this is top to bottom.
+    const down = [...onPage].sort((one, two) => two.y - one.y)
+    const top = down[0]!
+    const bottom = down.at(-1)!
+
+    if (top.y > page.height - band && standsApart(top, down[1]!, bodySize)) heads.add(top)
+    if (bottom !== top && bottom.y < band && standsApart(bottom, down.at(-2)!, bodySize)) {
+      feet.add(bottom)
+    }
+  }
+
+  if (asked < REPEAT_MINIMUM) return lines
+
+  const enough = asked * RUNNING_SHARE
+  const drop = new Set<Line>()
+  if (heads.size >= enough) for (const line of heads) drop.add(line)
+  if (feet.size >= enough) for (const line of feet) drop.add(line)
+  if (drop.size === 0) return lines
+
+  return lines.filter((line) => !drop.has(line))
+}
+
 // --- Stamps -----------------------------------------------------------------
 
 /**
@@ -1171,7 +1262,7 @@ export function pdfPagesToBlocks(
       splitColumns(page.items, page.width).flatMap((group) => toLines(group, index + 1)),
     ),
   )
-  const content = stripFurniture(lines, pages)
+  const content = stripRunningHeads(stripFurniture(lines, pages), pages)
   if (content.length === 0) return []
 
   const body = bodyFontSize(content)
