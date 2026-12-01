@@ -455,7 +455,31 @@ function toLines(items: PdfTextItem[], pageNumber: number): Line[] {
  * few per cent of it. Two columns of text comfortably clear this bar; a leader
  * column cannot come close.
  */
-const COLUMN_SHARE = 0.25
+const COLUMN_SHARE = 0.15
+/** How deep the search for a gutter may go. Three columns is already unusual. */
+const COLUMN_DEPTH = 2
+/**
+ * How many runs of real words each side must hold.
+ *
+ * A column of prose has lines of prose in it. Without this a figure divides
+ * into columns: its labels are scattered across the page with clear air
+ * between them, which is exactly what a gutter looks like from the outside.
+ * The difference is what sits in them — a column carries running lines, a
+ * figure carries a word or two at a time.
+ */
+const COLUMN_WORDS = 3
+/** How long a run of text must be to count as a line of a column. */
+const COLUMN_LINE_CHARS = 16
+
+/** How many of these items are a run of words long enough to be a line. */
+function wordy(items: PdfTextItem[]): number {
+  let found = 0
+  for (const item of items) {
+    const text = item.str.trim()
+    if (text.length >= COLUMN_LINE_CHARS && isWords(text)) found += 1
+  }
+  return found
+}
 
 /** How far a set of items reaches from its leftmost edge to its rightmost. */
 function reach(items: PdfTextItem[]): number {
@@ -479,26 +503,75 @@ function reach(items: PdfTextItem[]): number {
  * page with a centred heading fails that test and is left whole, which is the
  * safe outcome.
  */
-function splitColumns(items: PdfTextItem[], pageWidth: number): PdfTextItem[][] {
-  if (items.length < 6) return [items]
+/**
+ * Where the gutter runs, or nothing when the page has none.
+ *
+ * The split used to be assumed to fall at the middle of the page, and a great
+ * many pages do not divide there. The one that found this sets a boxed example
+ * in a narrow column down the left and the chapter's prose in a wide column
+ * beside it — the gutter is a third of the way across. Measured at the middle,
+ * every line of the main column straddled the split, so the page was read as
+ * one column and the reader got the box and the chapter a line at a time:
+ * "A trading / 40 contracts. He is currently / pit is a place on an exchange
+ * floor designated".
+ *
+ * So the gutter is looked for instead of assumed. Every right-hand edge on the
+ * page is a candidate, and the one that leaves the fewest lines straddling it
+ * wins. The tests that follow are the old ones, and they are what keep a page
+ * with no gutter whole: both sides must hold several lines, almost nothing may
+ * cross, and each side must be wide enough to carry prose.
+ */
+function gutterOf(items: PdfTextItem[], pageWidth: number): number | null {
+  const edges = [...new Set(items.map((item) => item.x + item.width))].sort((a, b) => a - b)
 
-  const middle = pageWidth / 2
-  const left = items.filter((item) => item.x + item.width < middle)
-  const right = items.filter((item) => item.x > middle)
-  const spanning = items.filter((item) => item.x + item.width >= middle && item.x <= middle)
+  let best: number | null = null
+  let fewest = Number.POSITIVE_INFINITY
 
-  const balanced = left.length >= 3 && right.length >= 3
-  // Full-width headings are expected; a page mostly made of them is not two
-  // columns, it is one column with centred text.
-  const mostlySplit = spanning.length <= items.length * 0.2
-  // …and each side has to be wide enough to hold prose. See `COLUMN_SHARE`.
-  const wide = reach(left) >= pageWidth * COLUMN_SHARE && reach(right) >= pageWidth * COLUMN_SHARE
+  for (const edge of edges) {
+    const left = items.filter((item) => item.x + item.width <= edge)
+    const right = items.filter((item) => item.x >= edge)
+    const across = items.length - left.length - right.length
+    if (across >= fewest) continue
 
-  if (!balanced || !mostlySplit || !wide) return [items]
+    if (left.length < 3 || right.length < 3) continue
+    // Both sides have to be text. See `COLUMN_WORDS`.
+    if (wordy(left) < COLUMN_WORDS || wordy(right) < COLUMN_WORDS) continue
+    // Full-width headings are expected; a page mostly made of them is not two
+    // columns, it is one column with centred text.
+    if (across > items.length * 0.2) continue
+    // …and each side has to be wide enough to hold prose. See `COLUMN_SHARE`.
+    if (reach(left) < pageWidth * COLUMN_SHARE) continue
+    if (reach(right) < pageWidth * COLUMN_SHARE) continue
+
+    best = edge
+    fewest = across
+  }
+
+  return best
+}
+
+function splitColumns(
+  items: PdfTextItem[],
+  pageWidth: number,
+  depth = COLUMN_DEPTH,
+): PdfTextItem[][] {
+  if (items.length < 6 || depth <= 0) return [items]
+
+  const gutter = gutterOf(items, pageWidth)
+  if (gutter === null) return [items]
+
+  const left = items.filter((item) => item.x + item.width <= gutter)
+  const right = items.filter((item) => item.x >= gutter)
+  const spanning = items.filter((item) => item.x + item.width > gutter && item.x < gutter)
 
   // Full-width text (a title, a spanning figure caption) reads before either
-  // column, which is where it almost always sits on a real page.
-  return [spanning, left, right].filter((group) => group.length > 0)
+  // column, which is where it almost always sits on a real page. Each column is
+  // then searched again, because a page set in three is still a page.
+  return [
+    spanning,
+    ...splitColumns(left, pageWidth, depth - 1),
+    ...splitColumns(right, pageWidth, depth - 1),
+  ].filter((group) => group.length > 0)
 }
 
 /**

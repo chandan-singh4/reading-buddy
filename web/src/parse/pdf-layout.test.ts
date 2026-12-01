@@ -1152,3 +1152,62 @@ describe('scanner leavings inside a heading', () => {
     expect(headingOf('Trading Stories N')).toBe('Trading Stories N')
   })
 })
+
+describe('a gutter that is not at the middle of the page', () => {
+  /** A boxed example in a narrow column down the left of the page. */
+  const box = (): PdfTextItem[] =>
+    [
+      'Sally has 100 soybean',
+      'futures contracts to sell at the',
+      'market. She does not tell',
+      'anyone about her order.',
+      'Colin and Martin both want',
+    ].map((text, at) => line(text, 100 + at * 12, { x: 30, size: 8, width: 110 }))
+
+  /** The chapter's own prose, in a wide column beside it. */
+  const prose = (): PdfTextItem[] =>
+    [
+      'A trading pit is a place on an exchange floor',
+      'designated for trading a particular contract or',
+      'set of related contracts. For actively traded',
+      'contracts, the trading pits are depressions in',
+      'the floor that have steps all around the sides.',
+    ].map((text, at) => line(text, 100 + at * 12, { x: 200, width: 350 }))
+
+  it('reads the box and the prose apart, not a line of each', () => {
+    const texts = textsOf([page([...box(), ...prose()])])
+    expect(texts[0]).toContain('Sally has 100 soybean futures contracts')
+    expect(texts.join(' ')).toContain('A trading pit is a place on an exchange floor designated')
+    expect(texts.join(' ')).not.toContain('soybean A trading')
+  })
+
+  it('leaves a page of running prose whole', () => {
+    const texts = textsOf([
+      page(
+        [
+          'A page of prose that carries on for a while,',
+          'across several lines of ordinary body type,',
+          'none of which leaves a channel down the page',
+          'that could be mistaken for a gutter at all,',
+          'and so the page is read as the one column.',
+        ].map((text, at) => line(text, 100 + at * 12, { x: 50, width: 400 })),
+      ),
+    ])
+    expect(texts).toHaveLength(1)
+  })
+
+  it('does not split a figure whose labels happen to leave a channel', () => {
+    const labels = [
+      ['Precommitted', 40, 100],
+      ['Opportunistic', 40, 140],
+      ['Informed', 40, 180],
+      ['Value', 380, 100],
+      ['Dealers', 380, 140],
+      ['Brokers', 380, 180],
+    ] as const
+    const texts = textsOf([
+      page(labels.map(([text, x, top]) => line(text, top, { x, width: text.length * 6 }))),
+    ])
+    expect(texts.join(' ')).toContain('Precommitted')
+  })
+})

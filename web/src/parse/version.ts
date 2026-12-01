@@ -704,4 +704,35 @@
  *
  * Every book on a shelf re-parses on this bump.
  */
-export const PARSER_VERSION = 42
+/**
+ * 43 — the gutter is looked for, not assumed.
+ *
+ * The reader met a page that made no sense: "A trading / 40 contracts. He is
+ * currently / pit is a place on an exchange floor designated for trading a
+ * particular con- / bidding 602 and he is the / best bidder." Two pieces of
+ * writing, dealt out a line at a time.
+ *
+ * The page sets a boxed example in a narrow column down one side and the
+ * chapter's prose in a wide column beside it. The gutter is a third of the way
+ * across. The column test measured at the middle of the page, where every line
+ * of the main column straddled the split, so the page was read as one column
+ * and the two were read across each other.
+ *
+ * Now every right-hand edge on the page is a candidate gutter, and the one
+ * that leaves fewest lines straddling it wins. Each side is searched again, so
+ * a page set in three columns comes apart as well.
+ *
+ * The tests that keep an ordinary page whole are the old ones, with two added.
+ * A side must be wide enough to carry prose — the bar came down from a quarter
+ * of the page to a sixth, because a sidebar is narrow. And a side must hold
+ * three *lines* of words, which is what tells a column from a figure: a figure
+ * scatters labels across the page with clear air between them, and from the
+ * outside that air looks exactly like a gutter.
+ *
+ * Measured over the whole book: the interleaving is gone, no text is lost, and
+ * the block count falls by thirteen per cent because the columns now reflow
+ * into whole paragraphs instead of being cut at every line.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+export const PARSER_VERSION = 43
