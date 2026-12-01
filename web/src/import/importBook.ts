@@ -96,6 +96,33 @@ function fieldsOf(stem: string): string[] | null {
   return parts.length >= 3 && parts[0]?.trim() ? parts : null
 }
 
+/**
+ * The colon a filename could not hold.
+ *
+ * A title and its subtitle are divided by a colon, and a colon is illegal in a
+ * filename on Windows, so a download pipeline writes an underscore instead:
+ * "Trading and Exchanges _ Market Microstructure for Practitioners". Flatten
+ * that underscore to a space, as the next step does, and the subtitle welds
+ * itself to the title with nothing to say where one ended.
+ *
+ * Only an underscore standing alone counts — a space on each side of it. An
+ * underscore *inside* a word is the other thing a download does, which is
+ * write spaces as underscores ("the_red_book"), and that one is not a mark at
+ * all.
+ *
+ * The subtitle is dropped rather than kept, which is the rule the shelf has
+ * followed since `TITLE_CLEAN_VERSION` 2: the shelf reads as a column of
+ * titles. The book's own detail page is where a longer name is set by hand.
+ */
+const LOST_COLON = / _ /
+
+/** Everything before the subtitle, where the filename still shows the join. */
+function beforeSubtitle(stem: string): string {
+  const at = stem.search(LOST_COLON)
+  const head = at > 0 ? stem.slice(0, at) : stem
+  return head.trim() ? head : stem
+}
+
 /** Drop the extension, and turn the marks a download leaves back into spaces. */
 function readable(stem: string): string {
   return stem
@@ -133,7 +160,7 @@ export function metaFromFilename(filename: string): { title: string } {
 
   const fields = fieldsOf(stem)
   const author = fields ? cleanAuthor(readable(fields[1] ?? '')) : undefined
-  const name = readable(fields ? (fields[0] ?? '') : stem)
+  const name = readable(beforeSubtitle(fields ? (fields[0] ?? '') : stem))
 
   const title = cleanTitle(name, author) ?? name
   return { title: title === '' ? 'Untitled' : title }
