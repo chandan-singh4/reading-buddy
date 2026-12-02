@@ -95,3 +95,54 @@ describe('applied', () => {
     expect(applied(book(), { status: 'failed', reason: 'HTTP 429' }, AT)).toBeUndefined()
   })
 })
+
+describe('applied, and the title', () => {
+  /** What a download's filename leaves on the shelf. */
+  const fromFilename = 'Trading and Exchanges Market Microstructure for Harris, Larry draft'
+
+  it('takes the rubbish off a title the catalogue begins', () => {
+    const result = applied(
+      book({ title: fromFilename }),
+      matched({ title: 'Trading and Exchanges' }),
+      AT,
+    )
+    expect(result!.title).toBe('Trading and Exchanges')
+  })
+
+  it('leaves a title the reader set by hand', () => {
+    const result = applied(
+      book({ title: fromFilename, titleOverridden: true }),
+      matched({ title: 'Trading and Exchanges' }),
+      AT,
+    )
+    expect(result!.title).toBe(fromFilename)
+  })
+
+  it('never swaps one title for a different one', () => {
+    const result = applied(book({ title: 'Breath' }), matched({ title: 'Breathe' }), AT)
+    expect(result!.title).toBe('Breath')
+  })
+
+  it('never makes a title longer', () => {
+    const result = applied(
+      book({ title: 'Breath' }),
+      matched({ title: 'Breath: The New Science of a Lost Art' }),
+      AT,
+    )
+    expect(result!.title).toBe('Breath')
+  })
+
+  it('leaves a title that already matches', () => {
+    const result = applied(book({ title: 'Breath' }), matched({ title: 'Breath' }), AT)
+    expect(result!.title).toBe('Breath')
+  })
+
+  it('reads through the punctuation a filename could not keep', () => {
+    const result = applied(
+      book({ title: 'Sapiens A Brief History of Humankind Harari' }),
+      matched({ title: 'Sapiens' }),
+      AT,
+    )
+    expect(result!.title).toBe('Sapiens')
+  })
+})

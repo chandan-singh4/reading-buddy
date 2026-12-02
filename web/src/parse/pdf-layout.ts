@@ -164,6 +164,36 @@ const HEADING_SENTENCE_CHARS = 40
 const HEADING_WORD_SHARE = 0.6
 const SHORT_HEADING = /^(?:\p{N}+|[IVXivx]{1,2})\.?$/u
 const SHORT_HEADING_CHARS = 3
+/**
+ * A heading says a word, or it says a number. "P - p" says neither.
+ *
+ * The share test above counts characters, and it passes anything two thirds of
+ * which happen to be letters or digits. "P - p" is two letters and a dash, so
+ * it passed — and a heading divides the book, so that one scanner mark opened
+ * a section of its own. Everything from there to the next real heading went
+ * into it: three hundred paragraphs of the scanner's reading of a table, sat
+ * in the contents list between chapter 3 and chapter 4, looking like somewhere
+ * to go.
+ *
+ * So a heading must carry a run of letters long enough to be a word, or be a
+ * bare number — a chapter opener sets "1" or "II" and nothing else.
+ */
+const HEADING_HAS_WORD = /\p{L}{3,}/u
+const HEADING_IS_NUMBER = /^(?:\p{N}+|[IVXLCDMivxlcdm]+)[.:]?$/u
+/**
+ * A lone roman numeral is a letter until the book shows it is a number.
+ *
+ * Books do number their chapters I, II, III, and a bare "I" standing over a
+ * chapter is a real heading in those. But "I" is also the commonest thing a
+ * scanner reads off a vertical rule, and one of them had opened a section in
+ * the middle of chapter 7 and taken the rest of the chapter into it.
+ *
+ * The book itself settles it. A numbering scheme comes in a series: a book
+ * that numbers this way has them all the way down. One on its own is a mark on
+ * the page. Digits are exempt — "4" over a chapter opener needs no corroboration.
+ */
+const ROMAN_ALONE = /^[IVXLCDMivxlcdm]+[.:]?$/u
+const ROMAN_SERIES = 3
 /** A running header/footer must repeat on at least this share of pages. */
 const REPEAT_SHARE = 0.5
 /** …and on at least this many pages, so a 2-page document can't trigger it. */
@@ -897,7 +927,11 @@ function isWords(text: string): boolean {
   if (solid.length < SHORT_HEADING_CHARS) return SHORT_HEADING.test(text.trim())
 
   const letters = solid.filter((character) => /[\p{L}\p{N}]/u.test(character)).length
-  return letters >= solid.length * HEADING_WORD_SHARE
+  if (letters < solid.length * HEADING_WORD_SHARE) return false
+
+  // …and it has to say something. See `HEADING_HAS_WORD`.
+  const trimmed = text.trim()
+  return HEADING_HAS_WORD.test(trimmed) || HEADING_IS_NUMBER.test(trimmed)
 }
 
 // --- Body font size ---------------------------------------------------------
@@ -1637,10 +1671,24 @@ export function pdfPagesToBlocks(
    * This touches guesses only. Where the file carries an outline, the outline's
    * own divisions are set before any of this and are never reconsidered.
    */
+  /*
+   * A series of roman numerals is a numbering scheme; one is a mark on the
+   * page. See `ROMAN_ALONE`.
+   *
+   * Counted among the lines set in display type only. A scanned book is full
+   * of stray "I" and "i" at body size, read off rules and borders, and
+   * counting those found a numbering scheme in every scan there is.
+   */
+  const romans = paragraphs.filter(
+    (one) => one.fontSize > body * HEADING_RATIO && ROMAN_ALONE.test(one.text.trim()),
+  ).length
+  const numbered = romans >= ROMAN_SERIES
+
   const readsAsHeading = (text: string): boolean => {
     if (LIST_MARKER.test(text)) return false
     if (/\.$/.test(text) && text.length > HEADING_SENTENCE_CHARS) return false
     if (!isWords(text)) return false
+    if (!numbered && ROMAN_ALONE.test(text.trim())) return false
     return true
   }
 

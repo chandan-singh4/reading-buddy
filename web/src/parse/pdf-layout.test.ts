@@ -927,8 +927,29 @@ describe('headings have to read as words', () => {
 
   it('keeps a bare chapter number, and a real title', () => {
     expect(kindOf('1')).toBe('heading')
-    expect(kindOf('II')).toBe('heading')
     expect(kindOf('Dealers')).toBe('heading')
+  })
+
+  it('keeps a lone roman numeral out, because it is the commonest scanner mark', () => {
+    expect(kindOf('II')).toBe('prose')
+    expect(kindOf('I')).toBe('prose')
+  })
+
+  it('keeps roman numerals once the book shows it numbers that way', () => {
+    const blocks = pdfPagesToBlocks(
+      ['I', 'II', 'III'].map((numeral) =>
+        page([
+          line(numeral, 100, { x: 40, size: BODY * 1.8, width: 30 }),
+          line('A page of plain prose that runs on for', 200, { width: 300 }),
+          line('two lines and ends with a full stop.', 212, { width: 300 }),
+        ]),
+      ),
+    )
+    expect(blocks.filter((block) => block.kind === 'heading').map((block) => block.text)).toEqual([
+      'I',
+      'II',
+      'III',
+    ])
   })
 })
 

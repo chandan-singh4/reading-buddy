@@ -735,4 +735,28 @@
  *
  * Every book on a shelf re-parses on this bump.
  */
-export const PARSER_VERSION = 43
+/**
+ * 44 — a heading has to say something.
+ *
+ * The reader opened chapter 4 from the contents list and landed on three
+ * hundred paragraphs of the scanner's reading of a table.
+ *
+ * The cause was one mark on the page. "P - p" is two letters and a dash, and
+ * the word test counts characters, so two thirds of it being letters was
+ * enough to pass. A heading divides the book, so that mark opened a section of
+ * its own, took the whole tail of chapter 3 into it, and sat in the contents
+ * list between chapter 3 and chapter 4 looking like somewhere to go. A lone
+ * "I" had done the same thing to chapter 7.
+ *
+ * A heading must now carry a run of letters long enough to be a word, or be a
+ * bare number. And a roman numeral on its own is a letter until the book shows
+ * it is a number: books do number chapters I, II, III, but "I" is also the
+ * commonest thing a scanner reads off a vertical rule, so it counts only where
+ * the book sets a series of them in display type.
+ *
+ * Chapter 3 and chapter 7 are each one section again, and the contents list
+ * runs 3, 4, 5, 6, 7 with nothing in between.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+export const PARSER_VERSION = 44
