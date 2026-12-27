@@ -613,4 +613,150 @@
  *
  * Every book on a shelf re-parses on this bump.
  */
-export const PARSER_VERSION = 39
+/**
+ * 40 — six repairs to the PDF pass, found in one scanned textbook.
+ *
+ * **A contents page is no longer read as two columns.** A column of page
+ * numbers down the right looked exactly like a second column of text, so the
+ * page came out as a list of titles followed by a list of bare numbers, with
+ * the longest titles hoisted above both. A column now has to be wide enough to
+ * hold prose.
+ *
+ * **A contents entry no longer runs into the next one.** Every entry reaches
+ * the same right-hand edge, so nothing said where one stopped. A line with a
+ * hole several words wide in the middle of it is a row, not a sentence.
+ *
+ * **A drop cap goes back on the front of its word.** A PDF puts the big opening
+ * letter on the baseline of the last line it reaches down to, so the chapter
+ * opened on "arkets are fascinating" and met the M again two lines later.
+ *
+ * **A chapter title hanging in the margin is read before the prose beside it.**
+ * It used to be dealt out a word at a time between the halves of the first
+ * paragraph.
+ *
+ * **Stamped-on text is dropped.** A scan shop had written "NEW STAMP" over nine
+ * pages in large type. It was the biggest text on those pages, so it became a
+ * title, and the contents list said NEW STAMP four times.
+ *
+ * **A heading has to read as words.** A scanned book's text layer holds what
+ * the scanner read off the rules and decorations — "I>", ",_, .", ". . . 0 =" —
+ * often in large type. Judged on size alone, every one became a title.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+/**
+ * 41 — the running heads, which version 40 left in the prose.
+ *
+ * A reader met "…Morris Mendelson viii • ACKNOWLEDGMENTS" in the middle of a
+ * paragraph. A line carried over a page turn joins the paragraph it continues,
+ * and the head of the next page sits exactly at that join.
+ *
+ * `stripFurniture` asks whether the same words come back in the margin on half
+ * the pages. This book gives it neither half. Its left-hand head is the book's
+ * title and its right-hand head is the chapter's, so each reaches only about
+ * half the pages — the title head covered 41% and missed by nine points. And
+ * the chapter head names its own chapter, so the words change every chapter
+ * and it covered 2% at best.
+ *
+ * `stripRunningHeads` asks about the position instead: the outermost line in a
+ * margin band, standing clear of the text, set in body size or smaller, short
+ * enough to be a label — on a page that is actually set in type, and only
+ * where the book does it page after page. The heads of this book qualified on
+ * 90% of pages and went. Its feet qualified on 9% and stayed, which is right:
+ * those are the source notes under its tables.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+/**
+ * 42 — the contents list of a scanned book, made readable.
+ *
+ * **A chapter number and its title are one heading.** An opener sets the
+ * number on its own line, a good space above the title. Geometry read that
+ * space as the end of a paragraph, so the list gave "10", then "Informed
+ * Traders and Market Efficiency", then "12", then "Bluffers and…" — every
+ * chapter twice, and the bare number saying nothing. The join is narrow: the
+ * first part must be *only* a number, and both must be display type of the
+ * same size on the same page, so a numbered list is untouched.
+ *
+ * **A title hangs in either margin.** The lift only looked left. Half the
+ * openers in this book hang the title on the right, because the margin is the
+ * outside one and the outside swaps with the page. The column's edges are now
+ * taken from the middle line rather than the furthest, so one stray scanner
+ * mark can no longer push an edge past the margin and silence the rule.
+ *
+ * **A narrow channel still divides two kinds of type.** Where the title hangs
+ * in the margin the channel is a word wide, and "and" and "Circuit" were
+ * welded into the prose beside them. A narrower channel now counts, when the
+ * two runs do not quite share a baseline either.
+ *
+ * **A heading is repaired against the book's own words.** A scanner reads
+ * display type worst: "flcknowledgments", "Ualue Traders", "Uolatility",
+ * "Performance Eualuation". A guess is only accepted when the repaired word is
+ * one the book uses in its *body* text, and uses more often than the damaged
+ * form — the contents page carries the same damage, so a plain lookup is not
+ * enough. Headings only; the body is never rewritten on a guess. Over this
+ * book it changed fifteen headings, every one of them a real repair, and left
+ * every other block byte for byte as it was.
+ *
+ * **A mark between two words goes.** "13 I> Dealers", "11 D Order
+ * Anticipators". Only a token with another on each side of it, so a real "A"
+ * or "I" stays and the first and last words are never touched.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+/**
+ * 43 — the gutter is looked for, not assumed.
+ *
+ * The reader met a page that made no sense: "A trading / 40 contracts. He is
+ * currently / pit is a place on an exchange floor designated for trading a
+ * particular con- / bidding 602 and he is the / best bidder." Two pieces of
+ * writing, dealt out a line at a time.
+ *
+ * The page sets a boxed example in a narrow column down one side and the
+ * chapter's prose in a wide column beside it. The gutter is a third of the way
+ * across. The column test measured at the middle of the page, where every line
+ * of the main column straddled the split, so the page was read as one column
+ * and the two were read across each other.
+ *
+ * Now every right-hand edge on the page is a candidate gutter, and the one
+ * that leaves fewest lines straddling it wins. Each side is searched again, so
+ * a page set in three columns comes apart as well.
+ *
+ * The tests that keep an ordinary page whole are the old ones, with two added.
+ * A side must be wide enough to carry prose — the bar came down from a quarter
+ * of the page to a sixth, because a sidebar is narrow. And a side must hold
+ * three *lines* of words, which is what tells a column from a figure: a figure
+ * scatters labels across the page with clear air between them, and from the
+ * outside that air looks exactly like a gutter.
+ *
+ * Measured over the whole book: the interleaving is gone, no text is lost, and
+ * the block count falls by thirteen per cent because the columns now reflow
+ * into whole paragraphs instead of being cut at every line.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+/**
+ * 44 — a heading has to say something.
+ *
+ * The reader opened chapter 4 from the contents list and landed on three
+ * hundred paragraphs of the scanner's reading of a table.
+ *
+ * The cause was one mark on the page. "P - p" is two letters and a dash, and
+ * the word test counts characters, so two thirds of it being letters was
+ * enough to pass. A heading divides the book, so that mark opened a section of
+ * its own, took the whole tail of chapter 3 into it, and sat in the contents
+ * list between chapter 3 and chapter 4 looking like somewhere to go. A lone
+ * "I" had done the same thing to chapter 7.
+ *
+ * A heading must now carry a run of letters long enough to be a word, or be a
+ * bare number. And a roman numeral on its own is a letter until the book shows
+ * it is a number: books do number chapters I, II, III, but "I" is also the
+ * commonest thing a scanner reads off a vertical rule, so it counts only where
+ * the book sets a series of them in display type.
+ *
+ * Chapter 3 and chapter 7 are each one section again, and the contents list
+ * runs 3, 4, 5, 6, 7 with nothing in between.
+ *
+ * Every book on a shelf re-parses on this bump.
+ */
+export const PARSER_VERSION = 44

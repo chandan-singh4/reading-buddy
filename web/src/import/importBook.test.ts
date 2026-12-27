@@ -140,6 +140,43 @@ describe('filename helpers', () => {
       'the seven husbands',
     )
   })
+
+  it('keeps only the title field of a catalogue filename', () => {
+    expect(
+      titleFromFilename(
+        "Trading and Exchanges _ Market Microstructure for -- Harris, Larry -- draft, 2003 " +
+          "-- Oxford University Press USA -- isbn13 9780195144703 " +
+          "-- 5f2429d86d04aefb7d038a829fcf4924 -- Anna's Archive.pdf",
+      ),
+    ).toBe('Trading and Exchanges')
+  })
+
+  it('cuts the subtitle at the colon a filename had to write as an underscore', () => {
+    expect(titleFromFilename('Sapiens _ A Brief History of Humankind.epub')).toBe('Sapiens')
+  })
+
+  it('leaves an underscore inside a word alone, because that one is a space', () => {
+    expect(titleFromFilename('a_short_history_of_nearly_everything.epub')).toBe(
+      'a short history of nearly everything',
+    )
+  })
+
+  it('reads the author field, and keeps it out of the title', () => {
+    expect(
+      titleFromFilename(
+        'Thinking, Fast and Slow -- Kahneman, Daniel -- 2011 -- Farrar Straus -- Anna\u2019s Archive.epub',
+      ),
+    ).toBe('Thinking, Fast and Slow')
+  })
+
+  it('leaves a title that holds one double hyphen alone', () => {
+    expect(titleFromFilename('A Tale -- of Two Cities.epub')).toBe('A Tale of Two Cities')
+  })
+
+  it('never returns an empty name', () => {
+    expect(titleFromFilename('.epub')).toBe('.epub')
+    expect(titleFromFilename('9780307566126.epub')).toBe('9780307566126')
+  })
 })
 
 // --- Extension routing ------------------------------------------------------

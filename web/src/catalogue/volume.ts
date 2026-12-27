@@ -138,6 +138,9 @@ export function recordOf(volumeId: string, volume: VolumeInfo): CatalogueRecord 
     if (value !== undefined && value !== null && value !== '') fields[field] = value
   }
 
+  // The catalogue's own title. `apply.ts` decides whether it may be written —
+  // almost always it may not, and the one case where it may is narrow.
+  set('title', volume.title)
   set('subtitle', volume.subtitle)
   set('publisher', volume.publisher)
   set('published', volume.publishedDate)

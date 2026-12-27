@@ -109,6 +109,7 @@ describe('recordOf', () => {
 
     expect(fields).toEqual({
       googleVolumeId: '3_LsDwAAQBAJ',
+      title: 'Breath',
       subtitle: 'The New Science of a Lost Art',
       author: 'James Nestor',
       publisher: 'Penguin',
@@ -134,7 +135,7 @@ describe('recordOf', () => {
   it('keeps a bare volume bare, and never writes a zero page count', () => {
     const { fields, coverUrl } = recordOf('abc', { title: 'A Book', pageCount: 0 })
 
-    expect(fields).toEqual({ googleVolumeId: 'abc' })
+    expect(fields).toEqual({ googleVolumeId: 'abc', title: 'A Book' })
     expect(coverUrl).toBeUndefined()
   })
 
