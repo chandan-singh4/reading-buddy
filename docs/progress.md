@@ -118,6 +118,19 @@ Breadth is now allowed.
     be read.
   - `api/tutor.ts` did not change. The Counsel prompt reads a labelled
     conversation as well as it reads one entry.
+  - **After the first try on a phone, same day.** The reader answered a
+    question at the foot of the reading and thought the answer was lost. It was
+    not: it landed with their own words, two screens up, and the card already
+    said "answered once". The placement is right and stays — a month later the
+    entry and everything the reader said about it read as one piece of writing.
+    What was missing was any sign of where the words went. The screen now moves
+    to the new answer and marks it for a moment. The mark is colour only, and
+    it fades by itself.
+  - **A test that passed for the wrong reason, found on the way.** The check
+    for "the answer appears without a reload" matched the speak sheet's own
+    transcript, not the entry's copy of it. It now waits for the sheet to close
+    first. Worth remembering: on this screen the same words are on the page
+    twice for a moment.
   - **Not in it: the journal in the backup.** `entries` is still not in
     `SYNCED_TABLES`, so no reply reaches Supabase yet. That is WP-66. A reply is
     part of its entry, so WP-66 will carry them with no extra work.

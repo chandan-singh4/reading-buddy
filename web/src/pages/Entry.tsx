@@ -50,7 +50,7 @@
  * shaped copy comes from earlier words. One press makes it again.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { entryStore, repository, type StoredEntry } from '../storage/index.ts'
@@ -124,6 +124,18 @@ export default function Entry() {
   /** The reply the reader has pressed delete on once. Asked twice, as the
    *  entry is: these are the reader's own words too. */
   const [droppingReply, setDroppingReply] = useState<string | null>(null)
+  /**
+   * The answer just saved, so the screen can go to it (WP-69, after the first
+   * try on a phone).
+   *
+   * The reader presses a question at the foot of the reading, and the answer
+   * lands with their own words, two screens up. That placement is right — a
+   * month later the entry and everything they said about it read as one piece
+   * of writing — but on the day it reads as nothing happening at all. So the
+   * screen moves to the new answer and marks it for a moment.
+   */
+  const [landed, setLanded] = useState<string | null>(null)
+  const landedRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (!entryId) {
@@ -142,6 +154,17 @@ export default function Entry() {
       cancelled = true
     }
   }, [entryId])
+
+  // Take the reader to the answer they just spoke, and let the mark fade by
+  // itself: it is a greeting, not a state of the entry.
+  useEffect(() => {
+    if (!landed) return
+    // Guarded twice: jsdom implements neither of these, and nor does every
+    // browser this app is installed on.
+    landedRef.current?.scrollIntoView?.({ block: 'center', behavior: gentle() })
+    const timer = window.setTimeout(() => setLanded(null), 2600)
+    return () => window.clearTimeout(timer)
+  }, [landed])
 
   /*
    * The book's name, for an entry told to the Scribe from a page (WP-63).
@@ -535,7 +558,15 @@ export default function Entry() {
       {!editing && replies.length > 0 && (
         <section className={entryStyles.replies} aria-label="What you said after">
           {replies.map((reply) => (
-            <article key={reply.id} className={entryStyles.reply}>
+            <article
+              key={reply.id}
+              ref={reply.id === landed ? landedRef : undefined}
+              className={
+                reply.id === landed
+                  ? `${entryStyles.reply} ${entryStyles.replyNew}`
+                  : entryStyles.reply
+              }
+            >
               {reply.question && <p className={entryStyles.replyAsked}>{reply.question}</p>}
               {fixingReply === reply.id ? (
                 <>
@@ -886,7 +917,11 @@ export default function Entry() {
           entryId: entry.id,
           ...(answering?.question ? { question: answering.question } : {}),
         }}
-        onSaved={(row) => setEntry(row)}
+        onSaved={(row) => {
+          setEntry(row)
+          // The one just appended, so the screen knows where to go.
+          setLanded(row.replies?.[row.replies.length - 1]?.id ?? null)
+        }}
       />
     </div>
   )
@@ -903,4 +938,15 @@ function spoken(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+/**
+ * How the screen should move: not at all, for a reader who asked for that.
+ *
+ * Read at the moment of moving rather than held in state, because the setting
+ * can change under a page that is left open for a day.
+ */
+function gentle(): ScrollBehavior {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  return reduced ? 'auto' : 'smooth'
 }

@@ -662,3 +662,28 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* The answer the reader has just spoken, marked for a moment so they can see
+   where their words landed. A greeting, not a state: it fades by itself and
+   the component drops the class after it. Colour only — the card must not move
+   under a reader who is already reading it. */
+.replyNew {
+  animation: replyLanded 2.6s ease-out;
+}
+
+@keyframes replyLanded {
+  from {
+    border-left-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  }
+  to {
+    border-left-color: var(--color-border);
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .replyNew {
+    animation-duration: 0.01ms;
+  }
+}

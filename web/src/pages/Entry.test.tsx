@@ -35,7 +35,12 @@ const counselled = vi.mocked(askCounsel)
 
 afterEach(cleanup)
 
+/** jsdom has no `scrollIntoView`, so the screen's move is watched here. */
+const went = vi.fn()
+
 beforeEach(async () => {
+  Element.prototype.scrollIntoView = went
+  went.mockClear()
   await db.entries.clear()
   asked.mockReset()
   counselled.mockReset()
@@ -454,6 +459,21 @@ describe('Entry', () => {
         target: { value: 'myself, mostly' },
       })
       fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+
+      // The sheet goes first, so the words matched below are the entry's own
+      // copy of them and not the box they were typed into.
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
+      // On the screen, without a reload. The reader pressed Keep and has to
+      // see where their words went.
+      const answer = screen.getByText('myself, mostly')
+      expect(answer.closest('article')).toBeTruthy()
+      // And the screen goes to it. The answer lands with the reader's own
+      // words, two screens above the question they pressed, so without this
+      // the press reads as nothing happening at all.
+      expect(went).toHaveBeenCalled()
+      expect(answer.closest('article')?.className).toMatch(/replyNew/)
 
       await waitFor(async () => {
         const row = await db.entries.get(entry.id)
