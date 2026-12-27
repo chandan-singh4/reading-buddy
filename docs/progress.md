@@ -39,7 +39,7 @@ Breadth is now allowed.
   undeployed. To prove a deploy: fetch the live `index.html`, read the
   `assets/index-*.js` hash, and compare it with the one in `web/dist`.
 - **Nothing mid-edit.** Everything below is merged and pushed. Build green:
-  2,702 tests across 171 files.
+  2,754 tests across 171 files.
 - **One question open, waiting on the reader.** The ☰ drawer lists Home,
   Library, Stats and Settings. The reader asked whether those belong to the
   journal half at all. My counter-proposal: keep the ☰ where it is and let its
@@ -85,6 +85,38 @@ Breadth is now allowed.
   and it reproduces on an untouched `HEAD`. It is load order, not the work.
 
 ### Recently done
+
+- **WP-68 — steer the Counsel, once (shipped 2026-12-27).** Build green: 2,754
+  tests across 171 files.
+  - The reading drawer now holds one optional text box above "Read it again".
+    The reader types the angle they want for that one reading.
+  - The box starts empty, by the reader's choice. A prefilled angle would steer
+    them back to the frame the model already picked.
+  - The angle rides in the one user message. `askCounsel` takes it as a second
+    argument, and `request()` in `journal/counsel.ts` builds the message.
+  - **The angle is a steer, not a command.** The model still names the frame it
+    read from. It still says so when the angle does not fit the entry. Every
+    guard rail in the module prompt stands. An angle that could overrule them
+    would be a way to ask the Counsel for a diagnosis by the back door.
+  - **Nothing about the angle is stored.** Not on the entry, not in settings,
+    not in the sync. It is state on one screen. A stored angle is the fixed lens
+    list this feature exists to avoid, arrived at by accident.
+  - The box empties when a reading comes back. It keeps the words when no model
+    would answer, because a failed request must not also cost the reader their
+    line.
+  - `api/tutor.ts` did not change. The Counsel module prompt was already right.
+
+- **Six PDF reading faults repaired, from a scanned textbook (2026-12-01 and
+  2026-12-02).** Not a waypoint. This work went straight to `main` while WP-68
+  waited on a branch.
+  - Running heads are stripped by where they sit on the page, not by their
+    words.
+  - The gutter is found by looking for it, and is no longer assumed to sit at
+    the middle of the page.
+  - The contents list of a scanned book now reads.
+  - A subtitle is cut at the colon that a filename could not hold.
+  - A heading has to say something, and the catalogue may name a book.
+  - One commit unbroke the Vercel build.
 
 - **The reading half, after two looks on a phone (2026-10-20).** Build green:
   2,702 tests across 171 files. The reader approved a mockup first, and it is

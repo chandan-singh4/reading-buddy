@@ -6,51 +6,72 @@ it.
 
 ## Task
 
-**WP-68 — steer the Counsel, once.** One optional line beside "Read it again".
-The reader types the angle they want for *this* request. Nothing is stored.
+**WP-68 is shipped (2026-12-27).** It is merged into `main` and deployed. See
+`docs/progress.md` for what it does.
 
-The reader asked for it on 2026-10-19, after WP-67 read a real dream entry:
+**Next: WP-69 — answer the Counsel, inside the same entry.** No ticket yet, and
+no code. The reader asked for it on 2026-12-27:
 
-> "Definitely was looking from a Carl Jung psychology perspective but that's
-> the thing — I don't want each journal entry to be analyzed from the same
-> perspective."
+> "I used the Read it back to me, and then it gave me questions. And those
+> questions are really insightful... I want to actually journal on those
+> questions, but I don't want to make a new journal entry. I want it to be part
+> of the same journal entry."
 
-`docs/backlog.md` holds the full ticket under "WP-68". Read that first. It
-rules out the two obvious builds: a fixed lens list frames every entry the
-same way, and pure auto-choice gives the reader no say on the entry where they
-do know what they want.
+So an entry stops being one block of speaking. It becomes a short conversation
+the reader has with themselves: they spoke, the Counsel asked, they spoke again.
 
-### Settled before building
+### The shape we agreed, in brainstorm
 
-1. **The angle stays automatic by default.** Most of the time the reader does
-   not know what they are looking for. That is why they are writing.
-2. **One text field, used once.** Not a persona picker. Not a setting.
-3. **Nothing is stored.** A stored angle is the fixed lens list again, arrived
-   at by accident.
+A `replies` list on the entry row.
 
-### Ask the reader before you build
+- `raw` never moves. The promise holds.
+- Each reply keeps its own time, and a **copy of the question it answers**. A
+  copy survives the thing it came from, for the same reason `link.quote` and
+  `StoredNote.quote` are copies. The reader can remove the reading, or read the
+  entry again from a new angle, and the answer still makes sense.
+- The replies sit inside the entry row, so `storage/sync/` copies them to
+  Supabase with no new work.
 
-**Does the field start empty, or prefilled with the angle the model chose?**
-Prefilling teaches the reader what kind of line works. An empty field does not
-steer them. The ticket leaves this open on purpose.
+Three builds were ruled out. Adding the reply to the end of `raw` breaks the
+promise and loses the line between what the reader said before a question and
+after it. A general `turns` list is the most honest long-run shape and the most
+expensive now; `replies` can grow into it. A separate entry with a `parent` is
+still a new row in the stream, which is the thing the reader did not want.
 
-### Done when
+Two pieces are already built and fit this. `SpeakSheet` takes a `prompt`, which
+it shows and never saves (WP-65). `SpeakSheet` takes a `link`, which proved the
+pattern of tying one speaking to a source and copying that source's words
+(WP-63). The sheet needs one addition: a reply must keep a copy of its question.
 
-- The entry screen shows one optional line beside "Read it again".
-- What the reader types reaches the model with that one request.
-- Nothing about the angle is written to `entries`, to settings, or to the sync.
-- The field is empty again on the next request.
-- Tests beside the files, in the style of the ones already there.
+### Five questions for the reader — answer these before the ticket
 
-### Files in scope
+1. **Reply to one question, or to the whole reading?** Beside each question in
+   "Worth asking yourself" is sharper. A single "Say more" under the reading is
+   simpler and vaguer. My lean: per question, and a plain "Say more" as well.
+2. **Does a reply change the shaped copy?** My lean: no. The reader already
+   approved that shape, and a reply must not rewrite it behind them.
+3. **Does a reply make the reading stale?** My lean: no. The reading caused the
+   reply, so it is the parent and not out of date. A separate press — "read it
+   again, with what I said after" — is worth building in the same task.
+4. **Which day does the entry sit on in the stream?** It was spoken on one day
+   and answered on another. My lean: the entry keeps its own day, and the card
+   says it grew. This one is taste, and it is the reader's.
+5. **Can a reply be corrected and deleted?** My lean: yes, each on its own, and
+   deleting a reply must never be able to touch `raw`.
 
-- `web/src/journal/counsel.ts` — the call this task steers. Its test is beside
-  it.
-- `web/src/pages/Entry.tsx` — "Read it again" lives here, and so will the line.
-- `web/src/pages/Entry.module.css` — the field's dress.
-- `web/src/pages/Entry.test.tsx` — where the new tests go.
-- `api/tutor.ts` — the Counsel task module, to see how the prompt is built.
-- `docs/backlog.md` — the WP-68 ticket, at the end of Leg 6.
+### One thing to watch
+
+Nothing stops this from becoming a chat with a model. The journal is not that.
+Keep the asking manual: the app never asks a follow-up by itself, and a new
+question arrives only when the reader presses for a new reading.
+
+### Files in scope — once the ticket exists
+
+- `web/src/storage/db.ts` — `StoredEntry`, and the new field.
+- `web/src/storage/journal.ts` — the store. Only `setRaw` writes `raw`.
+- `web/src/pages/Entry.tsx` — where a reply is shown and asked for.
+- `web/src/journal/SpeakSheet.tsx` — it takes `prompt` today and drops it.
+- `docs/backlog.md` — where the WP-69 ticket goes.
 
 ## Open question, waiting on the reader — no code yet
 
