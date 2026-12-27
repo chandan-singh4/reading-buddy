@@ -472,7 +472,11 @@ export default function Library() {
       onDrop={(event) => {
         void onDrop(event)
       }}
-      className={dragging ? libraryStyles.dropping : undefined}
+      // Always `.page`, which is what holds the shelf's layers in. `.dropping`
+      // is the dashed outline, and only while a file is over the window.
+      className={
+        dragging ? `${libraryStyles.page} ${libraryStyles.dropping}` : libraryStyles.page
+      }
     >
       {selecting ? (
         <SelectionBar

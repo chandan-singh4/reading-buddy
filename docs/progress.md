@@ -103,11 +103,28 @@ Breadth is now allowed.
     z-index on every other screen — the library's filter sheet is 6 and 7, the
     reader's chrome is 5 — and it would be wrong again the next time one of
     them moved.
-  - **Not fixed, and worth knowing.** Several screens inside `.content` still
-    carry z-index 5 to 7, so they paint over the top bar today. Some of that is
-    wanted and some is the same leak waiting. Nobody has been through them.
-  - **Not testable here.** Stacking needs a real layout engine, and jsdom has
-    none. This was proved by reading the rules and on the phone.
+  - **Every other layer was then checked, and one more was the same bug.** The
+    audit covered all 28 stylesheets with a z-index of 3 or more. Everything in
+    the 5-to-7 band is safe: four are portalled into `<body>`, two sit inside
+    the reader's `.chrome`, which is a stacking context of its own at 10, and
+    the page decks are in the Reader, which renders outside `AppShell`
+    altogether. From 8 to 100 everything is either portalled, in the Reader, or
+    a deliberate full-screen fixed overlay.
+  - **`library/SelectionBar` was the one real find, and is fixed.** Its own
+    comment said a fixed bar must never cover the app's top bar, "which is
+    where the reader goes to leave the screen". Then it set `top: 0`, the line
+    the top bar sticks to, and `z-index: 20` against the top bar's 2. So
+    selecting books and scrolling put the bar over the ☰ menu. It now sticks at
+    `--top-bar-height` with a local `z-index: 2`, which is what `.searchDock`
+    in the same page had been doing correctly all along, and `.page` isolates
+    the shelf the way `.door` isolates the front door. The search dock is
+    covered while the shelf is scrolled and selection is on; both bars are in
+    view at the top of the shelf.
+  - **The rule this leaves.** A screen's own layer numbers must be contained by
+    that screen. `.content` is positioned with no z-index, so it contains
+    nothing — a page root that stacks anything needs `isolation: isolate`.
+  - **Not testable here.** Stacking and sticky both need a real layout engine,
+    and jsdom has none. This was proved by reading the rules and on the phone.
 
 - **WP-69 — answer the Counsel, inside the same entry (shipped 2026-12-27).**
   Build green: 2,774 tests across 172 files.

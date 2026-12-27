@@ -4,6 +4,18 @@
    the shared page pieces (headings, empty states, the update banner) are still
    `page.module.css`. */
 
+/* The shelf's layers are the shelf's own business.
+
+   The dock is 1 and the selection bar is 2 — numbers that only mean anything
+   against each other. Without this they are not contained: `.content` is
+   positioned but has no `z-index`, so it makes no stacking context, and they
+   go out into the shell's layer to meet the top bar's own 2. That is how the
+   selection bar came to cover the ☰ menu. The same fix the front door's
+   `.door` takes, for the same reason. */
+.page {
+  isolation: isolate;
+}
+
 /* The search stays put while the shelf scrolls under it — on a shelf of thirty
    books, having to scroll back to the top to search is the reason people stop
    searching. It sticks *below* the app's own top bar rather than at 0, or the

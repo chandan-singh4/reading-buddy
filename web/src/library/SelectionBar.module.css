@@ -1,11 +1,27 @@
 /* The selection bar. Sticky rather than fixed: it belongs to the shelf, and a
    fixed bar would also cover the app's own top bar, which is where the reader
-   goes to leave the screen. */
+   goes to leave the screen.
+
+   For a long time it did cover it anyway, which is what this comment was
+   written to prevent (fixed 2026-12-27). Two faults, one each:
+
+   1. `top: 0` is the line the app's top bar itself sticks to, so the two were
+      pinned to the same band. `.searchDock` in `pages/Library.module.css` had
+      the answer already — stick below the bar, by the height the shell
+      declares for exactly this.
+   2. `z-index: 20` was a number against the top bar's 2, and nothing contained
+      it. The page is a stacking context now (see `.page` in
+      `pages/Library.module.css`), so these numbers are local again and 2 means
+      "over the search dock's 1", which is all it ever needed to mean.
+
+   The search dock is covered while the shelf is scrolled and selection is on.
+   That is the right way round: selection is a mode, and both bars are in view
+   at the top of the shelf. The app's own bar is never covered. */
 
 .bar {
   position: sticky;
-  top: 0;
-  z-index: 20;
+  top: var(--top-bar-height);
+  z-index: 2;
   margin-inline: calc(var(--space-4) * -1);
   padding: var(--space-2) var(--space-4) var(--space-3);
   background-color: var(--color-surface-raised);
