@@ -179,6 +179,54 @@ export function readSections(
     .map((part) => ({ chapter: parts.chapter, section: part.section, title: part.title }))
 }
 
+/** The last thing the reader finished, as a place on the summaries page. */
+export interface LastFinished {
+  chapter: number
+  /** A titled part of that chapter, when the reader is still inside it. */
+  section?: number
+}
+
+/**
+ * The nearest thing *behind* the reader (2026-12-27).
+ *
+ * The summaries page used to open on the first chapter that had a summary,
+ * which in most books is the introduction. So a reader on chapter 8 arrived at
+ * chapter 1 and scrolled. Worse in a book whose running text never names the
+ * chapter: they had to go back into the book to find out which number they
+ * were on before they could find it in the list.
+ *
+ * What they want is the thing they just finished, and "just finished" has two
+ * meanings depending on the book.
+ *
+ * 1. **Inside a chapter the author divided and named.** Reading part 3 means
+ *    part 2 is the last thing behind them — not the previous chapter, which is
+ *    further back than where they are standing.
+ * 2. **Everywhere else.** The chapter before this one, whole. That includes a
+ *    reader at the first part of a chapter: nothing in this chapter is behind
+ *    them yet.
+ *
+ * Undefined at the very start of a book, where nothing is behind the reader at
+ * all. The caller keeps its old behaviour then.
+ */
+export function lastFinished(
+  chapters: ChapterIndex[],
+  position?: ReadingPosition,
+): LastFinished | undefined {
+  /*
+   * `readSections` already answers the first question, and answers it for this
+   * chapter only. It gives nothing when the parts are unnamed, when there is
+   * one of them, or at 100 percent — each of which is a reader for whom the
+   * chapter itself is the right answer.
+   */
+  const read = readSections(chapters, position)
+  const part = read[read.length - 1]
+  if (part) return { chapter: part.chapter, section: part.section }
+
+  const done = finishedChapters(chapters, position)
+  const chapter = done[done.length - 1]
+  return chapter === undefined ? undefined : { chapter }
+}
+
 /**
  * The sections of a chapter that are worth a summary of their own.
  *

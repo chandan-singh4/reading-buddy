@@ -14,6 +14,11 @@ a real entry. Two things only a phone can show: the sheet rises over the entry
 and the question stays readable above the box, and the answer appears under the
 entry with the question above it.
 
+**Also shipped 2026-12-27, none of them waypoints.** The bell panel is no
+longer cut by the home page's bridge, the library's selection bar no longer
+covers the ☰ menu, and the summaries page opens on the chapter — or the part —
+the reader last finished.
+
 **Next, when the reader picks one.** `docs/backlog.md` has WP-64 (tags and
 saved filters) and WP-66 (the journal in the backup) open in Leg 6. WP-66 is
 the one WP-69 leans on: no entry and no reply reaches Supabase until it is

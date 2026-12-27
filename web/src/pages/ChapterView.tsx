@@ -19,7 +19,13 @@ import type { BookId } from '../structure/index.ts'
 import { backLabel, backTo } from '../summary/backTo.ts'
 import { summaryData } from '../summary/dataSource.ts'
 import { approve } from '../summary/engine.ts'
-import { finishedChapters, readSections, titledSections } from '../summary/queue.ts'
+import {
+  finishedChapters,
+  lastFinished,
+  readSections,
+  titledSections,
+  type LastFinished,
+} from '../summary/queue.ts'
 import { Flourish, Paper, Rail, RichText, type RailItem } from '../summary/Paper.tsx'
 import { SpeakButton } from '../narrator/SpeakButton.tsx'
 import { spokenText } from '../narrator/spokenText.ts'
@@ -162,6 +168,30 @@ export default function ChapterView() {
     arrange(lastRoster(), storedArrangement()),
   )
 
+  /**
+   * Where the page opens when the reader named no chapter (2026-12-27).
+   *
+   * `undefined` while the position is still being read, `null` once it is read
+   * and there is nothing behind the reader at all. The three states are kept
+   * apart because the page must not paint a chapter before the answer is in:
+   * the reader would see the introduction for a frame and then be moved, which
+   * reads as the page losing its place rather than finding it.
+   */
+  const [landing, setLanding] = useState<LastFinished | null | undefined>(undefined)
+
+  useEffect(() => {
+    let cancelled = false
+    void Promise.all([repository.listChapterIndexes(id), repository.getPosition(id)]).then(
+      ([spine, position]) => {
+        if (cancelled) return
+        setLanding(lastFinished(spine, position ?? undefined) ?? null)
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
   useEffect(() => {
     let cancelled = false
     repository.getBook(id).then((book) => {
@@ -188,16 +218,42 @@ export default function ChapterView() {
   }, [title])
 
   /*
-   * The chapter asked for; failing that, the first one with something in it.
+   * The chapter asked for; failing that, the one the reader last finished;
+   * failing that, the first one with something in it.
    *
-   * Not simply the first chapter. A reader arrives from a button on their
-   * book's details page, and most of a book is unread for most of its life —
-   * opening on chapter 1 would show an empty page and read as a feature that
-   * does not work.
+   * The middle rule is the one that matters, and it was missing until
+   * 2026-12-27. Opening on the first chapter that had a summary meant the
+   * introduction, every time, for a reader who was on chapter 8 — and in a
+   * book whose running text never names the chapter, they had to go back into
+   * the book to learn their own chapter number before they could find it in
+   * the list. See `lastFinished`.
+   *
+   * The last rule stays for a reader with nothing behind them: most of a book
+   * is unread for most of its life, and opening on chapter 1 of those would
+   * show an empty page and read as a feature that does not work.
    */
   const asked = params.get('chapter')
   const opening = chapters.find((entry) => entry.distilled) ?? chapters[0]
-  const current = asked ?? (opening ? String(opening.chapter) : '')
+  /* Nothing at all until the position has been read, so the page waits rather
+     than painting a chapter it is about to move away from. */
+  const current =
+    asked ?? (landing === undefined ? '' : opening ? String(opening.chapter) : '')
+
+  /*
+   * Put the landing place in the URL, once, as a replacement.
+   *
+   * Written rather than merely defaulted, because from here on the URL has to
+   * be the one answer to "which part am I on". Left as a default, pressing
+   * "The whole chapter" in the rail would delete the part from the URL, the
+   * default would put it straight back, and the row would not work.
+   */
+  useEffect(() => {
+    if (!landing || params.get('chapter')) return
+    const next = new URLSearchParams(params)
+    next.set('chapter', String(landing.chapter))
+    if (landing.section !== undefined) next.set('part', String(landing.section))
+    setParams(next, { replace: true })
+  }, [landing, params, setParams])
 
   useEffect(() => {
     let cancelled = false
@@ -298,7 +354,9 @@ export default function ChapterView() {
   }
 
   useEffect(() => {
-    if (title === undefined || !listed) return
+    // `landing === undefined` is the position still being read. Waiting here
+    // keeps `loading` true, rather than flashing the empty state on the way.
+    if (title === undefined || !listed || landing === undefined) return
     if (current === '') {
       // The list came back empty: nothing to ask for, nothing to wait for.
       setOpen(undefined)
@@ -317,7 +375,7 @@ export default function ChapterView() {
     return () => {
       cancelled = true
     }
-  }, [title, current, listed])
+  }, [title, current, listed, landing])
 
   const tabs: RailItem[] = chapters.map((entry) => ({
     key: String(entry.chapter),

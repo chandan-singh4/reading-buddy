@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import type { ReadingPosition } from '../storage/db.ts'
 import type { Anchor, BookId, ChapterIndex } from '../structure/index.ts'
-import { booksByRecency, finishedChapters, plan, readSections, titledSections } from './queue.ts'
+import {
+  booksByRecency,
+  finishedChapters,
+  lastFinished,
+  plan,
+  readSections,
+  titledSections,
+} from './queue.ts'
 
 /*
  * The rules the reader stated, in order:
@@ -218,5 +225,68 @@ describe('the named parts of the chapter still being read', () => {
     // The chapter itself is not offered: it is not finished.
     expect(jobs.some((job) => job.section === undefined)).toBe(false)
     expect(jobs.map((job) => job.section)).toEqual([1, 2, 3])
+  })
+})
+
+describe('where the summaries page opens', () => {
+  /** A spine whose chapters each carry the named parts given for them. */
+  function spine(parts: Record<number, string[]>, ...numbers: number[]): ChapterIndex[] {
+    return numbers.map((chapter) => ({
+      chapter,
+      title: `Chapter ${chapter}`,
+      path: `ch0${chapter}` as ChapterIndex['path'],
+      sections: (parts[chapter] ?? []).map((title, index) => ({
+        section: index + 1,
+        title,
+        path: `ch0${chapter}-s0${index + 1}` as ChapterIndex['sections'][number]['path'],
+      })),
+    }))
+  }
+
+  it('opens the chapter before the one in hand', () => {
+    // The whole point: a reader on chapter 8 wants chapter 7, not the
+    // introduction they read a month ago.
+    expect(lastFinished(chapters(1, 2, 3, 4, 5, 6, 7, 8), at(A, '[ch08-s01-p003]', 'now'))).toEqual({
+      chapter: 7,
+    })
+  })
+
+  it('opens the part before the one in hand, in a book the author divided', () => {
+    // Inside a named part 3, part 2 is what is behind the reader. The previous
+    // chapter is further back than where they are standing.
+    const shelf = spine({ 8: ['Ego', 'Shadow', 'Anima'] }, 6, 7, 8)
+    expect(lastFinished(shelf, at(A, '[ch08-s03-p002]', 'now'))).toEqual({
+      chapter: 8,
+      section: 2,
+    })
+  })
+
+  it('opens the previous chapter from the first part of a divided chapter', () => {
+    // Nothing in this chapter is behind them yet.
+    const shelf = spine({ 8: ['Ego', 'Shadow', 'Anima'] }, 6, 7, 8)
+    expect(lastFinished(shelf, at(A, '[ch08-s01-p002]', 'now'))).toEqual({ chapter: 7 })
+  })
+
+  it('ignores parts the author did not name', () => {
+    // A row reading "Chapter 8, part 2" is worse than no row, which is why
+    // `titledSections` drops them. The chapter is the answer instead.
+    const shelf = spine({}, 6, 7, 8)
+    expect(lastFinished(shelf, at(A, '[ch08-s03-p002]', 'now'))).toEqual({ chapter: 7 })
+  })
+
+  it('ignores a lone named part, as the rest of the page does', () => {
+    const shelf = spine({ 8: ['Ego'] }, 7, 8)
+    expect(lastFinished(shelf, at(A, '[ch08-s01-p002]', 'now'))).toEqual({ chapter: 7 })
+  })
+
+  it('opens the last chapter of a book that is finished', () => {
+    expect(lastFinished(chapters(1, 2, 3), at(A, '[ch03-s01-p009]', 'now', 100))).toEqual({
+      chapter: 3,
+    })
+  })
+
+  it('gives nothing at the start of a book, where nothing is behind the reader', () => {
+    expect(lastFinished(chapters(1, 2, 3), at(A, '[ch01-s01-p001]', 'now'))).toBeUndefined()
+    expect(lastFinished(chapters(1, 2, 3), undefined)).toBeUndefined()
   })
 })

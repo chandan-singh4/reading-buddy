@@ -72,6 +72,113 @@ function open(at: string) {
   )
 }
 
+describe('where the page opens', () => {
+  /*
+   * The reader, 2026-12-27: "no matter what chapter I am on, the chapter
+   * summary always opens at introduction... it's very annoying to scroll all
+   * the way, and in some books the content does not even say the name of the
+   * chapter, so I'm not even sure what chapter I am."
+   */
+  /** The spine the reader's position is measured against. */
+  async function spineOf(book: BookId, last: number) {
+    for (let chapter = 1; chapter <= last; chapter += 1) {
+      await repository.saveChapterIndex(book, {
+        chapter,
+        title: `Chapter ${chapter}`,
+        path: `ch0${chapter}` as never,
+        sections: [],
+      })
+    }
+  }
+
+  it('opens the chapter before the one the reader is in, not the first one written', async () => {
+    await spineOf(JUNG, 6)
+    await repository.savePosition(JUNG, '[ch06-s01-p003]' as never)
+
+    open(`/book/${JUNG}/chapters`)
+
+    // Chapter 4 is the one with a summary in the fixture, and used to be where
+    // this page landed. Five is the one behind the reader.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /5 · The Work/ }).getAttribute('aria-current'))
+        .toBe('true')
+    })
+    expect(screen.getByRole('button', { name: /4 · On Dreams/ }).getAttribute('aria-current'))
+      .toBeNull()
+  })
+
+  it('opens the part before the one in hand, in a book the author divided', async () => {
+    // The reader's second case: "if I am reading a particular subchapter, then
+    // that previous subchapter that I completed, that should open."
+    const DIVIDED = 'divided-book' as BookId
+    await repository.saveBook(bookOf(DIVIDED, 'Man and His Symbols'))
+    await repository.saveChapterIndex(DIVIDED, {
+      chapter: 6,
+      title: 'Approaching the Unconscious',
+      path: 'ch06' as never,
+      sections: [
+        'The importance of dreams',
+        'Past and future in the unconscious',
+        'The function of dreams',
+        'The analysis of dreams',
+      ].map((title, index) => ({
+        section: index + 1,
+        title,
+        path: `ch06-s0${index + 1}` as never,
+      })),
+    })
+    await repository.savePosition(DIVIDED, '[ch06-s04-p012]' as never)
+    setSummaryData({
+      ...fixtureDataSource,
+      async getChapterList() {
+        return [{ chapter: 6, chapterTitle: 'Approaching the Unconscious', distilled: false }]
+      },
+      async getChapter() {
+        return undefined
+      },
+    })
+
+    open(`/book/${DIVIDED}/chapters`)
+
+    // Part 3, not the whole chapter and not chapter 5: part 3 is what the
+    // reader has just finished, and it is nearer than either.
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'The function of dreams' }).getAttribute('aria-current'),
+      ).toBe('true')
+    })
+    expect(
+      screen.getByRole('button', { name: 'The whole chapter' }).getAttribute('aria-current'),
+    ).toBeNull()
+  })
+
+  it('still opens on the first written chapter when nothing is behind the reader', async () => {
+    // A book opened at its first page has nothing finished. The old rule is
+    // the right one there, and an empty chapter 1 would read as a broken page.
+    await spineOf(JUNG, 6)
+    await repository.savePosition(JUNG, '[ch01-s01-p001]' as never)
+
+    open(`/book/${JUNG}/chapters`)
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /4 · On Dreams/ }).getAttribute('aria-current'))
+        .toBe('true')
+    })
+  })
+
+  it('obeys a chapter named in the link, over everything else', async () => {
+    await spineOf(JUNG, 6)
+    await repository.savePosition(JUNG, '[ch06-s01-p003]' as never)
+
+    open(`/book/${JUNG}/chapters?chapter=2`)
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /2 · School Days/ }).getAttribute('aria-current'))
+        .toBe('true')
+    })
+  })
+})
+
 describe('the chapter summary page', () => {
   it('shows both sections, and the tags under the first one', async () => {
     open(`/book/${JUNG}/chapters?chapter=4`)

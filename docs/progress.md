@@ -39,7 +39,7 @@ Breadth is now allowed.
   undeployed. To prove a deploy: fetch the live `index.html`, read the
   `assets/index-*.js` hash, and compare it with the one in `web/dist`.
 - **Nothing mid-edit.** Everything below is merged and pushed. Build green:
-  2,774 tests across 172 files.
+  2,785 tests across 172 files.
 - **One question open, waiting on the reader.** The ☰ drawer lists Home,
   Library, Stats and Settings. The reader asked whether those belong to the
   journal half at all. My counter-proposal: keep the ☰ where it is and let its
@@ -85,6 +85,35 @@ Breadth is now allowed.
   and it reproduces on an untouched `HEAD`. It is load order, not the work.
 
 ### Recently done
+
+- **The summaries page opens where the reader is (2026-12-27).** Not a
+  waypoint. Build green: 2,785 tests across 172 files.
+  - It used to open on the first chapter that had a summary, which in most
+    books is the introduction. A reader on chapter 8 arrived at chapter 1 and
+    scrolled. Worse in a book whose running text never names the chapter: they
+    had to go back into the book to learn their own chapter number first.
+  - **It now opens on the nearest thing behind them.** `lastFinished` in
+    `summary/queue.ts` answers it, and the answer has two shapes.
+    1. Inside a chapter the author divided and named, the **previous part** of
+       that chapter. Reading part 3 means part 2 is behind them, and the
+       previous chapter is further back than where they stand.
+    2. Everywhere else, the **previous chapter**, whole. That includes a reader
+       at the first part of a chapter, where nothing in this chapter is behind
+       them yet.
+  - It reuses `readSections` and `finishedChapters` rather than reading the
+    anchor again. Both already hold the rules about unnamed parts, a lone named
+    part, and a book at 100 percent, so the page cannot disagree with the bell.
+  - **The landing is written into the URL, once, as a replacement.** Left as a
+    default it would fight the rail: pressing "The whole chapter" deletes the
+    part from the URL and the default would put it straight back.
+  - **A chapter named in the link still wins.** Every button that arrives here
+    with `?chapter=` is unaffected.
+  - **Nothing behind the reader keeps the old rule.** A book opened at its
+    first page still lands on the first chapter with something in it, because
+    an empty chapter 1 reads as a feature that does not work.
+  - A chapter with no summary yet is a fine place to land: the rail is built
+    from the whole spine, so the chapter has a tab, and a chapter behind the
+    reader is finished, so the page offers the Summarise button.
 
 - **The bell panel is no longer cut by the bridge (2026-12-27).** Not a
   waypoint. Reported from a phone: the open notification list had the home
