@@ -24,6 +24,25 @@
   overflow: hidden;
   /* The containing block for the bridge, which sits on the seam. */
   position: relative;
+  /*
+   * The door's layers are the door's own business.
+   *
+   * Inside here the surface is 0, the face is 1 and the bridge is 2 — numbers
+   * that only mean anything against each other. Without this they are not
+   * contained: `.content` is positioned but has no `z-index`, so it makes no
+   * stacking context, and the bridge's 2 went out into the shell's layer and
+   * met the top bar's own 2. Equal numbers, and the bridge is later in the
+   * document, so the bridge won — and it drew itself across the open bell
+   * panel, over the "Read the summary" line of one notification. Reported from
+   * a phone, 2026-12-27.
+   *
+   * `isolation` fixes it without a number: it makes this element a stacking
+   * context, so the three layers above sort themselves out in here and the
+   * door as a whole sits under the shell's chrome, where it belongs. Raising
+   * the top bar instead would have been a number chosen against every z-index
+   * on every other screen, and wrong again the next time one of them moved.
+   */
+  isolation: isolate;
   /* The lip, which is the folded half's whole height. */
   --lip: 3.25rem;
 }

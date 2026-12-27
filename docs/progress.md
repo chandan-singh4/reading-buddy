@@ -86,6 +86,29 @@ Breadth is now allowed.
 
 ### Recently done
 
+- **The bell panel is no longer cut by the bridge (2026-12-27).** Not a
+  waypoint. Reported from a phone: the open notification list had the home
+  page's "write about your last mark" strip drawn across it, over one row's
+  "Read the summary".
+  - **The cause was a leak, not a number.** `.door` holds three layers of its
+    own — the surface 0, the face 1, the bridge 2 — and they are only meant to
+    mean anything against each other. But `.content` is positioned with no
+    `z-index`, so it makes no stacking context, and those numbers went out into
+    the shell's own layer. The bridge's 2 met the top bar's 2. Equal numbers,
+    and the bridge is later in the document, so the bridge won.
+  - **The fix is `isolation: isolate` on `.door`.** It makes the door a
+    stacking context, so its three layers sort themselves out inside it and the
+    door as a whole sits under the shell's chrome.
+  - **Why not raise the top bar.** That is a number picked against every
+    z-index on every other screen — the library's filter sheet is 6 and 7, the
+    reader's chrome is 5 — and it would be wrong again the next time one of
+    them moved.
+  - **Not fixed, and worth knowing.** Several screens inside `.content` still
+    carry z-index 5 to 7, so they paint over the top bar today. Some of that is
+    wanted and some is the same leak waiting. Nobody has been through them.
+  - **Not testable here.** Stacking needs a real layout engine, and jsdom has
+    none. This was proved by reading the rules and on the phone.
+
 - **WP-69 — answer the Counsel, inside the same entry (shipped 2026-12-27).**
   Build green: 2,774 tests across 172 files.
   - An entry is now a short conversation the reader has with themselves. They
