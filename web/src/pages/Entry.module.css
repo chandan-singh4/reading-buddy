@@ -566,3 +566,99 @@
   font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
+
+/* What the reader said after something asked them a question (WP-69).
+
+   Their own words, set in the reading face like the entry above — this is the
+   same voice continuing, not a thread of messages under it. Each answer is
+   indented from the entry by a rule on the left, so the eye can see at a
+   glance where the first speaking ended. */
+.replies {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.reply {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-border);
+}
+
+.reply + .reply {
+  margin-top: var(--space-5);
+}
+
+/* The question, above the answer and quieter than it. A model asked this; the
+   words under it are the reader's. */
+.replyAsked {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+.replyProse {
+  margin: 0;
+  font-family: var(--font-reading);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.replyFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-family: var(--font-figure);
+  font-size: var(--text-xs);
+}
+
+/* The questions a reading ended on, offered one at a time (WP-69). Each is a
+   whole question the reader can press, not a button beside one: the question
+   is the thing being answered, so the question is the target. */
+.answer {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.answerHead {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.answerList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answerAsk {
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.answerAsk:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

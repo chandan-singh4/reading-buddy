@@ -125,4 +125,27 @@ describe('Journal', () => {
     // the entry screen is where both are kept.
     expect(screen.queryByText('um so the thing is i was thinking')).toBeNull()
   })
+
+  // WP-69 — an entry the reader came back to.
+  it('keeps an answered entry on its own day, and says on the card that it grew', async () => {
+    const entry = await entryStore.addEntry({
+      raw: 'i already booked it',
+      at: new Date('2026-12-20T09:00:00.000Z'),
+    })
+    await db.entries.update(entry.id, {
+      replies: [
+        { id: 'r1', at: '2026-12-27T10:00:00.000Z', raw: 'myself, mostly' },
+        { id: 'r2', at: '2026-12-27T10:05:00.000Z', raw: 'and another thing' },
+      ],
+    })
+
+    openJournal()
+
+    const card = await screen.findByRole('link', { name: /i already booked it/ })
+    // The stream is a record of when the reader thought things, not of when
+    // they last touched a row. So the card says it grew, and the entry does
+    // not jump to the day it was answered on.
+    expect(card.textContent).toContain('answered 2 times')
+    expect(card.querySelector('time')?.getAttribute('datetime')).toBe(entry.at)
+  })
 })

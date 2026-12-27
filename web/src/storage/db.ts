@@ -800,6 +800,40 @@ export interface EntryCounsel {
 }
 
 /**
+ * One answer the reader spoke back into an entry (WP-69).
+ *
+ * The Counsel's reading ends in questions, and the reader wanted to answer
+ * them inside the entry rather than start a new one. So an entry is a short
+ * conversation they have with themselves: they spoke, it asked, they spoke
+ * again.
+ *
+ * These sit beside `raw` and never in it. Appending an answer to the
+ * transcript would lose the line between what the reader said *before* a
+ * question and *after* it, which is the part worth keeping.
+ */
+export interface EntryReply {
+  /** Invented here, so one reply of many can be named again. */
+  id: string
+  /** ISO 8601 — when the reader started speaking this answer. */
+  at: string
+  /**
+   * The reader's own words, as the recogniser settled them.
+   *
+   * Under the same rule as `StoredEntry.raw`: only the reader rewrites this.
+   * No model may.
+   */
+  raw: string
+  /**
+   * A copy of the question this answers. Absent on a free "say more".
+   *
+   * Copied rather than referenced, for the reason `EntryLink.quote` is copied:
+   * the reading it came from can be removed, or made again from a new angle,
+   * and an answer whose question has gone is unreadable a year later.
+   */
+  question?: string
+}
+
+/**
  * The passage an entry grew out of.
  *
  * Stores the book's own words rather than an offset, for the reason set out on
@@ -854,6 +888,13 @@ export interface StoredEntry {
   editedAt?: string
   shaped?: EntryShaped
   counsel?: EntryCounsel
+  /**
+   * What the reader said *after* a reading asked them something (WP-69).
+   *
+   * Absent on most entries, as `shaped` and `counsel` are. Not indexed, so it
+   * needs no Dexie version of its own.
+   */
+  replies?: EntryReply[]
   /** Theirs, and a model's proposals once they have kept them (WP-64). */
   tags: string[]
   /** Theirs, or one `shaped` proposed and they kept. */

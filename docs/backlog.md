@@ -484,9 +484,14 @@
   by default under the entry, with the model's name and "not advice from a
   professional" under every reading. A correction marks it stale and never
   remakes it.
-- [ ] **WP-68 Steer the Counsel, once** — a one-line nudge beside "Read it
-  again" ("from a Jungian angle"), used for that reading only and never stored
-  as a standing preference · *after 67*
+- [x] **WP-68 Steer the Counsel, once** — shipped 2026-12-27. One optional box
+  above "Read it again". It starts empty. The angle rides in the one user
+  message, steers the reading, overrules no guard rail, and is stored nowhere.
+- [x] **WP-69 Answer the Counsel, inside the same entry** — shipped 2026-12-27.
+  A `replies` list on the entry row. Each answer keeps its own time and a copy
+  of the question. `raw` never moves, the shape stays current, and the reading
+  does not go stale. Each question is a button, "Say more" is the free door,
+  and a second read button sends the whole conversation.
 - [ ] **WP-64 Tags and saved filters** — one stream, tags from the model,
   filters that read like notebooks · *after 62*
 - [x] **WP-65 The split front door** — inhale and exhale, the lip, the bridge on
@@ -633,3 +638,60 @@ field, used once, empty again next time.
 offered back as a starting point for the nudge — prefilled and editable — or
 should the field always start empty? Prefilling teaches the reader what kind
 of line works; an empty field does not steer them.
+
+
+## WP-69 — answer the Counsel, inside the same entry
+
+Raised by the reader 2026-12-27, after a reading of a real entry:
+
+> "It gave me questions. And those questions are really insightful... I want to
+> actually journal on those questions, but I don't want to make a new journal
+> entry. I want it to be part of the same journal entry."
+
+**What changes.** An entry stops being one block of speaking. It becomes a short
+conversation the reader has with themselves: they spoke, the Counsel asked, they
+spoke again.
+
+**The shape this takes.** A `replies` list on the entry row.
+
+- `raw` never moves. One function writes it and that stays true.
+- Each reply keeps its own time, and **a copy of the question it answers**. A
+  copy survives the thing it came from, for the reason `EntryLink.quote` and
+  `StoredNote.quote` are copies. The reader can remove the reading, or read the
+  entry again from a new angle, and the answer still makes sense a year later.
+- The replies sit inside the entry row. `entries` is not in `SYNCED_TABLES`
+  yet, so nothing of the journal reaches Supabase today. That is WP-66's work.
+  Because a reply is part of its entry, WP-66 will carry the replies with no
+  extra work, which a separate table or a `parent` row would not.
+
+**Three builds ruled out.**
+
+1. *Add the reply to the end of `raw`.* Cheapest, and it breaks the promise. It
+   also loses the line between what the reader said before a question and after
+   it, which is the interesting part, and it sets `editedAt`, so the app
+   re-shapes the entry by itself and marks the reading stale.
+2. *A general `turns` list, the first speaking included.* The most honest shape
+   for the long run and the most expensive now. It moves `raw`, so the promise
+   and every screen that reads it move with it. `replies` can grow into this.
+3. *A separate entry with a `parent`.* Still a new row in the stream, which is
+   the thing the reader did not want.
+
+**Five answers from the reader, 2026-12-27.**
+
+1. **Both doors.** Each question in "Worth asking yourself" gets its own
+   "Answer this". A plain "Say more" sits under the reading for the thought
+   that fits no question.
+2. **The entry keeps its own day** in the stream. The card says it grew. The
+   archive is a record of when the reader thought things, not of when they last
+   touched a row.
+3. **A new reading asks each time.** "Read it again" reads the original words
+   only. A second button sends the whole conversation. The same shape as WP-68.
+4. **A reply does not change the shaped copy.** The reader approved that shape.
+   A reply must not rewrite it behind them.
+5. **A reply can be corrected and deleted, each on its own.** Deleting a reply
+   can never touch `raw`.
+
+**What to watch.** Nothing stops this from becoming a chat with a model. The
+journal is not that. The asking stays manual: the app never asks a follow-up by
+itself, and a new question arrives only when the reader presses for a new
+reading.

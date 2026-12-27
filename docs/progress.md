@@ -39,7 +39,7 @@ Breadth is now allowed.
   undeployed. To prove a deploy: fetch the live `index.html`, read the
   `assets/index-*.js` hash, and compare it with the one in `web/dist`.
 - **Nothing mid-edit.** Everything below is merged and pushed. Build green:
-  2,754 tests across 171 files.
+  2,774 tests across 172 files.
 - **One question open, waiting on the reader.** The ☰ drawer lists Home,
   Library, Stats and Settings. The reader asked whether those belong to the
   journal half at all. My counter-proposal: keep the ☰ where it is and let its
@@ -85,6 +85,42 @@ Breadth is now allowed.
   and it reproduces on an untouched `HEAD`. It is load order, not the work.
 
 ### Recently done
+
+- **WP-69 — answer the Counsel, inside the same entry (shipped 2026-12-27).**
+  Build green: 2,774 tests across 172 files.
+  - An entry is now a short conversation the reader has with themselves. They
+    spoke, the reading asked, they spoke again.
+  - `StoredEntry.replies` is a list of `EntryReply`. Each one holds its own
+    time, the reader's words, and **a copy of the question it answers**. A copy,
+    for the reason `EntryLink.quote` is one: the reader can remove the reading,
+    and the answer still reads.
+  - `raw` never moves. `addReply` appends beside it. `setReply` writes one
+    reply's words and `deleteReply` removes one reply; neither can reach the
+    entry's own words.
+  - **Three things `addReply` does not do, each on purpose.** It does not stamp
+    `editedAt`, because `raw` has not moved and the shape is still true. It does
+    not mark the reading stale, because the reading asked the question and is
+    the answer's parent. It does not ask for a new reading, because the journal
+    is not a chat with a model.
+  - **Two doors.** Each question the reading ended on is a button under it.
+    "Say more" is beside "Read it again" for the thought that answers nothing in
+    particular. `journal/questions.ts` pulls the questions out of the reading's
+    markdown — it reads one named heading and is not a parser.
+  - **A new reading asks which words to read.** "Read it again" sends the entry
+    alone. "Read it again, with what I said after" sends the whole conversation,
+    labelled so the model can tell the first speaking from the answers.
+    `conversation()` in `journal/counsel.ts` writes it.
+  - **The entry keeps its own day** in the stream. The card says "answered N
+    times". The archive stays a record of when the reader thought things.
+  - `SpeakSheet` takes a `replyTo`. Still one component for all three doors.
+    Note the difference it holds: a `prompt` is shown and never saved, and a
+    `replyTo.question` is saved, because an answer without its question cannot
+    be read.
+  - `api/tutor.ts` did not change. The Counsel prompt reads a labelled
+    conversation as well as it reads one entry.
+  - **Not in it: the journal in the backup.** `entries` is still not in
+    `SYNCED_TABLES`, so no reply reaches Supabase yet. That is WP-66. A reply is
+    part of its entry, so WP-66 will carry them with no extra work.
 
 - **WP-68 — steer the Counsel, once (shipped 2026-12-27).** Build green: 2,754
   tests across 171 files.

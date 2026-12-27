@@ -6,72 +6,18 @@ it.
 
 ## Task
 
-**WP-68 is shipped (2026-12-27).** It is merged into `main` and deployed. See
-`docs/progress.md` for what it does.
+**Nothing is in flight.** WP-68 and WP-69 both shipped on 2026-12-27 and are
+merged into `main`. See `docs/progress.md` for what each one does.
 
-**Next: WP-69 — answer the Counsel, inside the same entry.** No ticket yet, and
-no code. The reader asked for it on 2026-12-27:
+**WP-69 is not tried on the phone yet.** The reader must speak one answer into
+a real entry. Two things only a phone can show: the sheet rises over the entry
+and the question stays readable above the box, and the answer appears under the
+entry with the question above it.
 
-> "I used the Read it back to me, and then it gave me questions. And those
-> questions are really insightful... I want to actually journal on those
-> questions, but I don't want to make a new journal entry. I want it to be part
-> of the same journal entry."
-
-So an entry stops being one block of speaking. It becomes a short conversation
-the reader has with themselves: they spoke, the Counsel asked, they spoke again.
-
-### The shape we agreed, in brainstorm
-
-A `replies` list on the entry row.
-
-- `raw` never moves. The promise holds.
-- Each reply keeps its own time, and a **copy of the question it answers**. A
-  copy survives the thing it came from, for the same reason `link.quote` and
-  `StoredNote.quote` are copies. The reader can remove the reading, or read the
-  entry again from a new angle, and the answer still makes sense.
-- The replies sit inside the entry row, so `storage/sync/` copies them to
-  Supabase with no new work.
-
-Three builds were ruled out. Adding the reply to the end of `raw` breaks the
-promise and loses the line between what the reader said before a question and
-after it. A general `turns` list is the most honest long-run shape and the most
-expensive now; `replies` can grow into it. A separate entry with a `parent` is
-still a new row in the stream, which is the thing the reader did not want.
-
-Two pieces are already built and fit this. `SpeakSheet` takes a `prompt`, which
-it shows and never saves (WP-65). `SpeakSheet` takes a `link`, which proved the
-pattern of tying one speaking to a source and copying that source's words
-(WP-63). The sheet needs one addition: a reply must keep a copy of its question.
-
-### Five questions for the reader — answer these before the ticket
-
-1. **Reply to one question, or to the whole reading?** Beside each question in
-   "Worth asking yourself" is sharper. A single "Say more" under the reading is
-   simpler and vaguer. My lean: per question, and a plain "Say more" as well.
-2. **Does a reply change the shaped copy?** My lean: no. The reader already
-   approved that shape, and a reply must not rewrite it behind them.
-3. **Does a reply make the reading stale?** My lean: no. The reading caused the
-   reply, so it is the parent and not out of date. A separate press — "read it
-   again, with what I said after" — is worth building in the same task.
-4. **Which day does the entry sit on in the stream?** It was spoken on one day
-   and answered on another. My lean: the entry keeps its own day, and the card
-   says it grew. This one is taste, and it is the reader's.
-5. **Can a reply be corrected and deleted?** My lean: yes, each on its own, and
-   deleting a reply must never be able to touch `raw`.
-
-### One thing to watch
-
-Nothing stops this from becoming a chat with a model. The journal is not that.
-Keep the asking manual: the app never asks a follow-up by itself, and a new
-question arrives only when the reader presses for a new reading.
-
-### Files in scope — once the ticket exists
-
-- `web/src/storage/db.ts` — `StoredEntry`, and the new field.
-- `web/src/storage/journal.ts` — the store. Only `setRaw` writes `raw`.
-- `web/src/pages/Entry.tsx` — where a reply is shown and asked for.
-- `web/src/journal/SpeakSheet.tsx` — it takes `prompt` today and drops it.
-- `docs/backlog.md` — where the WP-69 ticket goes.
+**Next, when the reader picks one.** `docs/backlog.md` has WP-64 (tags and
+saved filters) and WP-66 (the journal in the backup) open in Leg 6. WP-66 is
+the one WP-69 leans on: no entry and no reply reaches Supabase until it is
+built, so the journal lives on one device.
 
 ## Open question, waiting on the reader — no code yet
 

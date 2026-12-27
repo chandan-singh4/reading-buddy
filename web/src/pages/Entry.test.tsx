@@ -48,6 +48,21 @@ const READING = {
   text: '## One opinion\n\nYou are rehearsing a defence of it.',
 }
 
+/** A reading that ends in questions, so the answer doors appear. */
+const ASKING = {
+  ...READING,
+  text: [
+    '## One opinion',
+    '',
+    'You are rehearsing a defence of it.',
+    '',
+    '## Worth asking yourself',
+    '',
+    '- Who are you arguing with in this entry?',
+    '- What would you have to admit if you cancelled it?',
+  ].join('\n'),
+}
+
 const TIDY: EntryShaped = {
   level: 'tidy',
   model: 'nvidia/nemotron-3-super-120b-a12b:free',
@@ -413,6 +428,131 @@ describe('Entry', () => {
       expect(
         (screen.getByLabelText(/Read it from a particular angle/) as HTMLInputElement).value,
       ).toBe('from a Jungian angle')
+    })
+
+    it('offers each question the reading ended on, and keeps the answer in the entry', async () => {
+      const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+      await db.entries.update(entry.id, { counsel: ASKING })
+
+      openEntry(entry.id)
+
+      fireEvent.click(await screen.findByRole('button', { name: /A decision already made/ }))
+
+      // Each question is the button, because the question is what is being
+      // answered.
+      const question = screen.getByRole('button', {
+        name: 'Who are you arguing with in this entry?',
+      })
+      fireEvent.click(question)
+
+      // The sheet rises, with the question still on screen above the box: the
+      // reader is answering a line they must be able to read.
+      const sheet = await screen.findByRole('dialog', { name: 'Say more' })
+      expect(sheet.textContent).toContain('Who are you arguing with in this entry?')
+
+      fireEvent.change(screen.getByLabelText(/your words|transcript|Your words/i), {
+        target: { value: 'myself, mostly' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+
+      await waitFor(async () => {
+        const row = await db.entries.get(entry.id)
+        expect(row?.replies?.[0]?.raw).toBe('myself, mostly')
+        // A copy of the question, so removing the reading cannot strand it.
+        expect(row?.replies?.[0]?.question).toBe('Who are you arguing with in this entry?')
+        // The whole promise: the first speaking is untouched.
+        expect(row?.raw).toBe('i already booked it')
+      })
+    })
+
+    it('keeps the answer readable after the reading it came from is removed', async () => {
+      const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+      await db.entries.update(entry.id, {
+        counsel: ASKING,
+        replies: [
+          {
+            id: 'r1',
+            at: '2026-12-27T10:00:00.000Z',
+            raw: 'myself, mostly',
+            question: 'Who are you arguing with in this entry?',
+          },
+        ],
+      })
+
+      openEntry(entry.id)
+
+      expect(await screen.findByText('myself, mostly')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: /A decision already made/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Remove this reading' }))
+
+      await waitFor(async () => {
+        expect((await db.entries.get(entry.id))?.counsel).toBeUndefined()
+      })
+      // The answer and its question both survive the reading that asked it.
+      expect(screen.getByText('myself, mostly')).toBeTruthy()
+      expect(screen.getByText('Who are you arguing with in this entry?')).toBeTruthy()
+    })
+
+    it('reads the whole conversation only when the reader asks for that', async () => {
+      const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+      await db.entries.update(entry.id, {
+        counsel: ASKING,
+        replies: [{ id: 'r1', at: '2026-12-27T10:00:00.000Z', raw: 'myself, mostly' }],
+      })
+      counselled.mockResolvedValue(READING)
+
+      openEntry(entry.id)
+
+      fireEvent.click(await screen.findByRole('button', { name: /A decision already made/ }))
+
+      // The plain button still reads the original thought on its own.
+      fireEvent.click(screen.getByRole('button', { name: 'Read it again' }))
+      await waitFor(() => {
+        expect(counselled).toHaveBeenCalledWith('i already booked it')
+      })
+
+      counselled.mockClear()
+      // Found rather than got: while the first reading is in flight both
+      // buttons say "Reading…", so this waits for it to land.
+      fireEvent.click(
+        await screen.findByRole('button', { name: /Read it again, with what I said after/ }),
+      )
+      await waitFor(() => {
+        const sent = String(counselled.mock.calls[0]?.[0])
+        expect(sent).toContain('i already booked it')
+        expect(sent).toContain('myself, mostly')
+      })
+    })
+
+    it('corrects one answer and deletes another, and never touches the words', async () => {
+      const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+      await db.entries.update(entry.id, {
+        replies: [
+          { id: 'r1', at: '2026-12-27T10:00:00.000Z', raw: 'umm not om' },
+          { id: 'r2', at: '2026-12-27T10:05:00.000Z', raw: 'and another thing' },
+        ],
+      })
+
+      openEntry(entry.id)
+
+      // Correct the first.
+      fireEvent.click((await screen.findAllByRole('button', { name: 'Correct it' }))[1]!)
+      fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'Om, not umm' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Keep the change' }))
+
+      await waitFor(async () => {
+        expect((await db.entries.get(entry.id))?.replies?.[0]?.raw).toBe('Om, not umm')
+      })
+
+      // Delete the second. Asked twice, as the entry is.
+      fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1]!)
+      fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }))
+
+      await waitFor(async () => {
+        const row = await db.entries.get(entry.id)
+        expect(row?.replies?.map((reply) => reply.raw)).toEqual(['Om, not umm'])
+      })
+      expect((await db.entries.get(entry.id))?.raw).toBe('i already booked it')
     })
 
     it('says so when no model will answer, and stores nothing', async () => {

@@ -17,6 +17,7 @@ import {
   db as defaultDb,
   type EntryCounsel,
   type EntryLink,
+  type EntryReply,
   type EntryShaped,
   type ReadingBuddyDB,
   type StoredEntry,
@@ -152,6 +153,84 @@ export function createEntryStore(database: ReadingBuddyDB = defaultDb) {
     /** Throw the reading away. The words and the shape are untouched. */
     async clearCounsel(id: string): Promise<void> {
       await database.entries.update(id, { counsel: undefined })
+    },
+
+    /**
+     * The reader answered a question the reading asked (WP-69).
+     *
+     * Appended, never merged into `raw`. The transcript is what the reader
+     * said before anything asked them anything, and that boundary is the point
+     * of keeping the two apart.
+     *
+     * Three things this deliberately does not do.
+     *
+     * 1. It does not stamp `editedAt`. That flag means "the shape is older
+     *    than the words under it", and `raw` has not moved, so the shape is
+     *    still a true shape of it.
+     * 2. It does not mark the reading stale. The reading *caused* this answer,
+     *    so it is the parent of it and not out of date. `setRaw` marks a
+     *    reading stale because the words it read have changed; these have not.
+     * 3. It does not ask for a new reading. The journal is not a chat with a
+     *    model. A follow-up question arrives only when the reader presses for
+     *    one.
+     */
+    async addReply(
+      id: string,
+      reply: { raw: string; question?: string; at?: Date },
+    ): Promise<EntryReply> {
+      const row: EntryReply = {
+        id: crypto.randomUUID(),
+        // When they began speaking, as `addEntry` does and for the same
+        // reason: Keep is a separate tap from Stop.
+        at: (reply.at ?? new Date()).toISOString(),
+        raw: reply.raw,
+        // Written only when it exists, so an absent key is never stored as a
+        // present key holding nothing.
+        ...(reply.question ? { question: reply.question } : {}),
+      }
+      /*
+       * Read, append, write. Dexie's `update` cannot add to a list it is
+       * writing to, and two answers spoken in one minute must not lose one
+       * another.
+       */
+      const entry = await database.entries.get(id)
+      if (!entry) throw new Error('that entry is not there')
+      await database.entries.update(id, { replies: [...(entry.replies ?? []), row] })
+      return row
+    },
+
+    /**
+     * The reader corrected one of their own answers (WP-69).
+     *
+     * The second function in this file that writes a reader's words, and it
+     * sits under the same rule as `setRaw`: the recogniser mishears, and words
+     * the reader cannot fix are not their words either. It writes one reply's
+     * `raw` and touches nothing else — not the entry's `raw`, not the shape,
+     * not the reading.
+     */
+    async setReply(id: string, replyId: string, raw: string): Promise<void> {
+      const entry = await database.entries.get(id)
+      if (!entry?.replies) return
+      await database.entries.update(id, {
+        replies: entry.replies.map((reply) => (reply.id === replyId ? { ...reply, raw } : reply)),
+      })
+    },
+
+    /**
+     * Throw one answer away (WP-69).
+     *
+     * It can reach exactly one reply and nothing else. The entry's own words
+     * are not reachable from here at all, which is the point: a reader tidying
+     * up their answers must never be one mis-tap from losing the thought those
+     * answers hang off.
+     */
+    async deleteReply(id: string, replyId: string): Promise<void> {
+      const entry = await database.entries.get(id)
+      if (!entry?.replies) return
+      const left = entry.replies.filter((reply) => reply.id !== replyId)
+      // Back to absent when the last one goes, rather than an empty list: that
+      // is the state every entry that was never answered is in.
+      await database.entries.update(id, { replies: left.length > 0 ? left : undefined })
     },
 
     /** Throw the shape away. The reader's own words are untouched. */

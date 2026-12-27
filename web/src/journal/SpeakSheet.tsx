@@ -31,6 +31,18 @@
  * (`decisions.md`, 2026-10-18). That rule says a *model* may not overwrite the
  * reader's words. Here there is no entry yet, and the hand on the keyboard is
  * the reader's own.
+ *
+ * ## Answering a reading, inside an entry (WP-69)
+ *
+ * Given a `replyTo` the sheet saves an answer onto an entry that exists,
+ * instead of making a new one. Still one component: a thought from nowhere, a
+ * thought about a sentence, and an answer to a question are the same act of
+ * speaking, and three sheets would be three places for the dictation bugs to
+ * be fixed.
+ *
+ * Note which question is *kept*. `prompt` is shown and never saved, because it
+ * is a nudge the reader may ignore. A `replyTo.question` is saved with the
+ * answer, because the answer is unreadable without it.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -51,6 +63,12 @@ const FAULT_WORDS: Record<DictationFault, string> = {
 }
 
 const BAR_COUNT = 9
+
+/** What the sheet calls itself, by which of the three doors opened it. */
+function sheetTitle(link: unknown, replyTo: unknown): string {
+  if (replyTo) return 'Say more'
+  return link ? 'Tell the Scribe' : 'Speak a thought'
+}
 
 /** As much of the passage as is a reminder rather than a second page. */
 const QUOTE_LIMIT = 220
@@ -85,6 +103,14 @@ export interface SpeakSheetProps {
    */
   prompt?: string
   /**
+   * The entry this answers, when it answers one (WP-69).
+   *
+   * Given this, the sheet appends to that entry rather than making a new one,
+   * and `question` is stored with the answer as a copy. Absent for a thought
+   * that stands on its own, which is most of them.
+   */
+  replyTo?: { entryId: string; question?: string }
+  /**
    * Begin listening the moment the sheet opens (WP-65).
    *
    * The front door's circle promises recording, not a second circle to press.
@@ -100,6 +126,7 @@ export default function SpeakSheet({
   onSaved,
   link,
   prompt,
+  replyTo,
   listenAtOnce,
 }: SpeakSheetProps) {
   const { settled, guess, listening, supported, fault, start, stop, replace, reset } =
@@ -244,12 +271,25 @@ export default function SpeakSheet({
     stop()
     commit()
     try {
-      const row = await entryStore.addEntry({
-        raw: words,
-        at: startedAtRef.current ?? new Date(),
-        ...(link ? { link } : {}),
-      })
-      onSaved?.(row)
+      const at = startedAtRef.current ?? new Date()
+      if (replyTo) {
+        await entryStore.addReply(replyTo.entryId, {
+          raw: words,
+          at,
+          ...(replyTo.question ? { question: replyTo.question } : {}),
+        })
+        // The whole entry, so a screen showing it can redraw without
+        // stitching the new answer in itself.
+        const row = await entryStore.getEntry(replyTo.entryId)
+        if (row) onSaved?.(row)
+      } else {
+        const row = await entryStore.addEntry({
+          raw: words,
+          at,
+          ...(link ? { link } : {}),
+        })
+        onSaved?.(row)
+      }
       onClose()
     } catch {
       // The words are still on screen, so nothing is lost yet. Letting the
@@ -281,12 +321,12 @@ export default function SpeakSheet({
         className={styles.sheet}
         role="dialog"
         aria-modal="true"
-        aria-label={link ? 'Tell the Scribe' : 'Speak a thought'}
+        aria-label={sheetTitle(link, replyTo)}
       >
         <span className={styles.handle} aria-hidden="true" />
 
         <div className={styles.head}>
-          <h2 className={styles.title}>{link ? 'Tell the Scribe' : 'Speak a thought'}</h2>
+          <h2 className={styles.title}>{sheetTitle(link, replyTo)}</h2>
           {listening && <span className={styles.awake}>Screen stays awake</span>}
           <span className={styles.timer}>{clock(seconds)}</span>
         </div>
@@ -300,8 +340,12 @@ export default function SpeakSheet({
         {link && <blockquote className={styles.quote}>{elide(link.quote)}</blockquote>}
 
         {/* The question the reader answered, kept on screen while they answer
-            it. Not a field and not saved — see `prompt` on the props. */}
-        {prompt && <p className={styles.prompt}>{prompt}</p>}
+            it. A `prompt` is not saved; a `replyTo.question` is — see both on
+            the props. Shown the same way, because to the reader answering it
+            they are the same thing: the line they are talking to. */}
+        {(replyTo?.question ?? prompt) && (
+          <p className={styles.prompt}>{replyTo?.question ?? prompt}</p>
+        )}
 
         {!supported && <p className={styles.fault}>{FAULT_WORDS.unsupported}</p>}
         {supported && fault && <p className={styles.fault}>{FAULT_WORDS[fault]}</p>}

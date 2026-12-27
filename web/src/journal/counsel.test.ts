@@ -6,7 +6,7 @@
 // its own.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { ANGLE_LIMIT, askCounsel } from './counsel.ts'
+import { ANGLE_LIMIT, askCounsel, conversation } from './counsel.ts'
 
 vi.mock('../storage/cloud/client.ts', () => ({
   accessToken: async () => 'a-token',
@@ -135,4 +135,25 @@ it('cuts an angle that is long enough to be a second entry', async () => {
   const sent = JSON.parse(String((fetched.mock.calls[0]?.[1] as RequestInit).body))
   expect(sent.userMessage).toContain('x'.repeat(ANGLE_LIMIT))
   expect(sent.userMessage).not.toContain('x'.repeat(ANGLE_LIMIT + 1))
+})
+
+// WP-69 — a reading that sees what the reader said after.
+it('labels the entry and each answer, so a reading can tell them apart', () => {
+  const woven = conversation('i already booked it', [
+    { id: 'r1', at: '2026-12-27T10:00:00.000Z', raw: 'maybe i am', question: 'Who are you arguing with?' },
+    { id: 'r2', at: '2026-12-27T10:05:00.000Z', raw: 'and another thing' },
+  ])
+
+  expect(woven).toContain('THE ENTRY, AS THEY FIRST SPOKE IT:')
+  expect(woven).toContain('THEN THEY WERE ASKED: Who are you arguing with?')
+  expect(woven).toContain('maybe i am')
+  // A reply with no question is still an answer, and still labelled as one.
+  expect(woven).toContain('and another thing')
+})
+
+it('is the entry on its own when nothing has been answered', () => {
+  // So the plain read path and the woven one cannot drift apart on an entry
+  // that has no replies.
+  expect(conversation('i already booked it')).toBe('i already booked it')
+  expect(conversation('i already booked it', [])).toBe('i already booked it')
 })

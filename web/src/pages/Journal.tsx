@@ -88,6 +88,19 @@ export default function Journal() {
                     <time dateTime={entry.at}>{clock(entry.at)}</time>
                     <span className={journal.dot} aria-hidden="true" />
                     <span>{shapeMark(entry)}</span>
+                    {/*
+                      * The entry was answered after it was spoken (WP-69). It
+                      * keeps its own day in the stream, because the stream is a
+                      * record of when the reader thought things and not of when
+                      * they last touched a row. So the card says it grew, and
+                      * the card is the only place that says it.
+                      */}
+                    {entry.replies && entry.replies.length > 0 && (
+                      <>
+                        <span className={journal.dot} aria-hidden="true" />
+                        <span>{grewMark(entry.replies.length)}</span>
+                      </>
+                    )}
                   </span>
                 </Link>
               </li>
@@ -106,6 +119,11 @@ interface Day {
   key: string
   mark: string
   entries: StoredEntry[]
+}
+
+/** How many times the reader came back to this entry, in words. */
+function grewMark(count: number): string {
+  return count === 1 ? 'answered once' : `answered ${count} times`
 }
 
 /**

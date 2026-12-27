@@ -38,6 +38,7 @@
  * is the fixed lens list this feature exists to avoid, arrived at by accident.
  */
 
+import type { EntryReply } from '../storage/db.ts'
 import { askJournal, headingOf, withoutHeading } from './relay.ts'
 
 export interface Counselling {
@@ -104,4 +105,32 @@ function request(angle?: string): string {
     '',
     'Read it from that angle where the entry supports it. Still say in your H1 how you are reading the entry. Where the angle does not fit what I actually wrote, say so plainly in one clause and read the entry the way it asks to be read. Every one of your rules still holds, and the angle does not change any of them.',
   ].join('\n')
+}
+
+/**
+ * The entry and what the reader said after it, as one text (WP-69).
+ *
+ * Used by the second read button — "read it again, with what I said after".
+ * The plain button still sends `raw` alone, because a fresh look at the
+ * original words is a different thing to ask for and the reader chooses which
+ * each time.
+ *
+ * The parts are labelled, so the model can tell what the reader said first
+ * from what they said once something had asked them a question. Unlabelled,
+ * the whole thing reads as one long ramble and the reading loses the very
+ * boundary that makes a conversation worth reading.
+ *
+ * The question is included where the reply carries one. An answer without its
+ * question is as hard for a model to read as it is for the reader.
+ */
+export function conversation(raw: string, replies: readonly EntryReply[] = []): string {
+  if (replies.length === 0) return raw
+
+  const parts = ['THE ENTRY, AS THEY FIRST SPOKE IT:', raw]
+  for (const reply of replies) {
+    parts.push('')
+    if (reply.question) parts.push(`THEN THEY WERE ASKED: ${reply.question}`)
+    parts.push('AND THEY ANSWERED:', reply.raw)
+  }
+  return parts.join('\n')
 }

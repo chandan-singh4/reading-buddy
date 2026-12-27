@@ -63,9 +63,12 @@ import {
   ANGLE_LABEL,
   ANGLE_LIMIT,
   askCounsel,
+  conversation,
   COUNSEL_BLURB,
   COUNSEL_LABEL,
 } from '../journal/counsel.ts'
+import { questionsIn } from '../journal/questions.ts'
+import SpeakSheet from '../journal/SpeakSheet.tsx'
 import {
   shapeEntry,
   SHAPE_BLURB,
@@ -108,6 +111,19 @@ export default function Entry() {
    * moment a reading comes back.
    */
   const [angle, setAngle] = useState('')
+  /**
+   * The question the reader is answering right now, and nothing more (WP-69).
+   *
+   * `null` means the sheet is shut. A row with no `question` is the plain
+   * "say more" door, for the thought that answers nothing in particular.
+   */
+  const [answering, setAnswering] = useState<{ question?: string } | null>(null)
+  /** The reply being corrected, and the words as they stand in the box. */
+  const [fixingReply, setFixingReply] = useState<string | null>(null)
+  const [replyDraft, setReplyDraft] = useState('')
+  /** The reply the reader has pressed delete on once. Asked twice, as the
+   *  entry is: these are the reader's own words too. */
+  const [droppingReply, setDroppingReply] = useState<string | null>(null)
 
   useEffect(() => {
     if (!entryId) {
@@ -189,17 +205,24 @@ export default function Entry() {
    * It reads `raw` and not the shaped copy. An opinion on a model's rewrite of
    * what the reader said is an opinion on the wrong text.
    */
-  async function read() {
+  async function read(withAfter = false) {
     if (!entry || asking) return
     setFailure('')
     setAsking(true)
     try {
       /*
+       * Which words are read is the reader's choice, every time (WP-69). The
+       * plain button sends the entry alone, because a fresh look at the
+       * original thought is a different thing to ask for than a reading of the
+       * whole conversation.
+       */
+      const words = withAfter ? conversation(entry.raw, entry.replies) : entry.raw
+      /*
        * One argument when there is no steer, so the call is the call it always
        * was. The angle is handed over here and is not saved with the result.
        */
       const steer = angle.trim()
-      const read = steer ? await askCounsel(entry.raw, steer) : await askCounsel(entry.raw)
+      const read = steer ? await askCounsel(words, steer) : await askCounsel(words)
       await entryStore.setCounsel(entry.id, {
         ...(read.angle ? { angle: read.angle } : {}),
         model: read.model,
@@ -217,6 +240,27 @@ export default function Entry() {
     } finally {
       setAsking(false)
     }
+  }
+
+  /** Keep a correction to one answer. Nothing else on the entry moves. */
+  async function keepReplyEdit(replyId: string) {
+    if (!entry) return
+    const words = replyDraft.trim()
+    const was = entry.replies?.find((reply) => reply.id === replyId)?.raw
+    if (words && words !== was) {
+      await entryStore.setReply(entry.id, replyId, words)
+      const saved = await entryStore.getEntry(entry.id)
+      if (saved) setEntry(saved)
+    }
+    setFixingReply(null)
+  }
+
+  async function dropReply(replyId: string) {
+    if (!entry) return
+    await entryStore.deleteReply(entry.id, replyId)
+    const saved = await entryStore.getEntry(entry.id)
+    if (saved) setEntry(saved)
+    setDroppingReply(null)
   }
 
   async function dropCounsel() {
@@ -321,6 +365,13 @@ export default function Entry() {
    */
   const stale = Boolean(shaped && entry.editedAt)
   const counsel = entry.counsel
+  const replies = entry.replies ?? []
+  /*
+   * The questions the reading ended on, so each can be answered on its own
+   * (WP-69). A model that worded the heading its own way gives none, and the
+   * plain "say more" door is still there.
+   */
+  const questions = counsel ? questionsIn(counsel.text) : []
 
   return (
     <div className={journal.page}>
@@ -473,6 +524,98 @@ export default function Entry() {
         </section>
       )}
 
+      {/*
+        * What the reader said after something asked them a question (WP-69).
+        *
+        * Their own words, in the reading face, under the entry they belong to
+        * — not a thread of messages. Each answer carries the question above it
+        * as a copy, so removing the reading or reading the entry from a new
+        * angle cannot strand it.
+        */}
+      {!editing && replies.length > 0 && (
+        <section className={entryStyles.replies} aria-label="What you said after">
+          {replies.map((reply) => (
+            <article key={reply.id} className={entryStyles.reply}>
+              {reply.question && <p className={entryStyles.replyAsked}>{reply.question}</p>}
+              {fixingReply === reply.id ? (
+                <>
+                  <textarea
+                    className={entryStyles.editor}
+                    value={replyDraft}
+                    onChange={(event) => setReplyDraft(event.target.value)}
+                    aria-label="Your answer"
+                    rows={5}
+                    autoFocus
+                  />
+                  <div className={entryStyles.editActions}>
+                    <button
+                      type="button"
+                      className={entryStyles.strong}
+                      onClick={() => void keepReplyEdit(reply.id)}
+                    >
+                      Keep the change
+                    </button>
+                    <button
+                      type="button"
+                      className={entryStyles.quiet}
+                      onClick={() => setFixingReply(null)}
+                    >
+                      Leave it as it was
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className={entryStyles.replyProse}>{reply.raw}</p>
+                  <p className={entryStyles.replyFoot}>
+                    <VoiceMark className={entryStyles.creditMark} />
+                    <time dateTime={reply.at}>{spoken(reply.at)}</time>
+                    {droppingReply === reply.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className={entryStyles.swap}
+                          onClick={() => void dropReply(reply.id)}
+                        >
+                          Delete for good
+                        </button>
+                        <button
+                          type="button"
+                          className={entryStyles.swap}
+                          onClick={() => setDroppingReply(null)}
+                        >
+                          Keep it
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className={entryStyles.swap}
+                          onClick={() => {
+                            setReplyDraft(reply.raw)
+                            setFixingReply(reply.id)
+                          }}
+                        >
+                          Correct it
+                        </button>
+                        <button
+                          type="button"
+                          className={entryStyles.swap}
+                          onClick={() => setDroppingReply(reply.id)}
+                        >
+                          Remove
+                        </button>
+                      </>
+                    )}
+                  </p>
+                </>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+
       {failure && <p className={styles.error}>{failure}</p>}
 
       {/*
@@ -594,7 +737,38 @@ export default function Entry() {
                     />
                     <span className={entryStyles.angleHint}>{ANGLE_HINT}</span>
                   </label>
+                  {/*
+                    * Answer the reading, inside this entry (WP-69). Offered
+                    * under the reading rather than beside each question in the
+                    * rendered markdown: the renderer builds the prose and must
+                    * not start growing buttons into it.
+                    */}
+                  {questions.length > 0 && (
+                    <div className={entryStyles.answer}>
+                      <p className={entryStyles.answerHead}>Answer one of these</p>
+                      <ul className={entryStyles.answerList}>
+                        {questions.map((question) => (
+                          <li key={question}>
+                            <button
+                              type="button"
+                              className={entryStyles.answerAsk}
+                              onClick={() => setAnswering({ question })}
+                            >
+                              {question}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <div className={entryStyles.counselActions}>
+                    <button
+                      type="button"
+                      className={entryStyles.quiet}
+                      onClick={() => setAnswering({})}
+                    >
+                      Say more
+                    </button>
                     <button
                       type="button"
                       className={entryStyles.quiet}
@@ -605,6 +779,25 @@ export default function Entry() {
                     >
                       {asking ? 'Reading…' : 'Read it again'}
                     </button>
+                    {/*
+                      * The second door, and only once there is something after
+                      * the entry to read. The reader chooses each time, as they
+                      * choose the angle: a fresh look at the original thought
+                      * and a reading of the whole conversation are two
+                      * different questions.
+                      */}
+                    {replies.length > 0 && (
+                      <button
+                        type="button"
+                        className={entryStyles.quiet}
+                        disabled={asking}
+                        onClick={() => {
+                          void read(true)
+                        }}
+                      >
+                        {asking ? 'Reading…' : 'Read it again, with what I said after'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={entryStyles.quiet}
@@ -680,6 +873,21 @@ export default function Entry() {
           )}
         </div>
       )}
+      {/*
+        * The same sheet the journal and the book use, told which entry it is
+        * answering. One component, because a thought from nowhere, a thought
+        * about a sentence and an answer to a question are the same act of
+        * speaking — see the note at the top of `SpeakSheet.tsx`.
+        */}
+      <SpeakSheet
+        open={answering !== null}
+        onClose={() => setAnswering(null)}
+        replyTo={{
+          entryId: entry.id,
+          ...(answering?.question ? { question: answering.question } : {}),
+        }}
+        onSaved={(row) => setEntry(row)}
+      />
     </div>
   )
 }

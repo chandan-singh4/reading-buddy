@@ -75,3 +75,83 @@ it('removes a reading without touching the words or the shape', async () => {
   expect(row?.raw).toBe('i already booked it')
   expect(row?.shaped?.text).toBe('I already booked it.')
 })
+
+// WP-69 — answers the reader spoke back into an entry.
+
+it('appends an answer beside the words, and never into them', async () => {
+  const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+
+  await entryStore.addReply(entry.id, {
+    raw: 'myself i think',
+    question: 'Who are you arguing with in this entry?',
+  })
+  await entryStore.addReply(entry.id, { raw: 'and another thing' })
+
+  const row = await db.entries.get(entry.id)
+  // In the order they were spoken, each with its own id.
+  expect(row?.replies?.map((reply) => reply.raw)).toEqual(['myself i think', 'and another thing'])
+  expect(row?.replies?.[0]?.question).toBe('Who are you arguing with in this entry?')
+  // A free "say more" carries no question, rather than an empty one.
+  expect(row?.replies?.[1]?.question).toBeUndefined()
+  // The whole point: the transcript is exactly as it was.
+  expect(row?.raw).toBe('i already booked it')
+})
+
+it('leaves the shape current and the reading fresh when an answer arrives', async () => {
+  const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+  await entryStore.setShaped(entry.id, {
+    level: 'tidy',
+    model: 'a/b:free',
+    at: '2026-10-19T09:00:00.000Z',
+    text: 'I already booked it.',
+  })
+  await entryStore.setCounsel(entry.id, READING)
+
+  await entryStore.addReply(entry.id, { raw: 'myself i think' })
+
+  const row = await db.entries.get(entry.id)
+  // `raw` has not moved, so the shape is still a true shape of it.
+  expect(row?.editedAt).toBeUndefined()
+  // And the reading asked the question, so it is this answer's parent rather
+  // than something out of date.
+  expect(row?.counsel?.stale).toBeUndefined()
+})
+
+it('lets the reader correct one answer, and only that one', async () => {
+  const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+  const first = await entryStore.addReply(entry.id, { raw: 'myself i think' })
+  await entryStore.addReply(entry.id, { raw: 'umm not om' })
+
+  await entryStore.setReply(entry.id, first.id, 'myself, I think')
+
+  const row = await db.entries.get(entry.id)
+  expect(row?.replies?.map((reply) => reply.raw)).toEqual(['myself, I think', 'umm not om'])
+  expect(row?.raw).toBe('i already booked it')
+})
+
+it('deletes one answer and cannot reach the words behind it', async () => {
+  const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+  const first = await entryStore.addReply(entry.id, { raw: 'myself i think' })
+  await entryStore.addReply(entry.id, { raw: 'and another thing' })
+
+  await entryStore.deleteReply(entry.id, first.id)
+
+  const row = await db.entries.get(entry.id)
+  expect(row?.replies?.map((reply) => reply.raw)).toEqual(['and another thing'])
+  expect(row?.raw).toBe('i already booked it')
+})
+
+it('goes back to no replies at all when the last one is deleted', async () => {
+  // Absent, not an empty list: that is the state every unanswered entry is in,
+  // and two states that mean the same thing are two states to get wrong.
+  const entry = await entryStore.addEntry({ raw: 'i already booked it' })
+  const only = await entryStore.addReply(entry.id, { raw: 'myself i think' })
+
+  await entryStore.deleteReply(entry.id, only.id)
+
+  expect((await db.entries.get(entry.id))?.replies).toBeUndefined()
+})
+
+it('refuses to answer an entry that is not there', async () => {
+  await expect(entryStore.addReply('no-such-entry', { raw: 'hello' })).rejects.toThrow(/not there/)
+})
