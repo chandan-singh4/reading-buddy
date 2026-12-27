@@ -282,9 +282,27 @@ type Entry = {
   at: number          // when the speaking started
   raw: string         // the transcript, as the recogniser settled it
   shaped?: Shaped     // derived from raw; the reader may remake or delete it
+  editedAt?: number   // set when the reader corrects raw; cleared by a reshape
+  counsel?: Counsel   // one model's reading of the entry (WP-67)
+  replies?: Reply[]   // what the reader said after a reading asked (WP-69)
   tags: string[]
   title?: string
   link?: EntryLink    // set when the entry grew from a passage
+}
+
+type Counsel = {
+  angle?: string      // how the model said it was reading the entry
+  model: string
+  at: number
+  text: string
+  stale?: boolean     // the reader has corrected raw since this was written
+}
+
+type Reply = {
+  id: string
+  at: number          // when the reader started speaking this answer
+  raw: string         // their own words; only the reader rewrites them
+  question?: string   // a copy of the question it answers
 }
 
 type Shaped = {
@@ -311,6 +329,15 @@ type EntryLink = {
   rides the same rule, so a parser fix cannot strand it.
 - **`deleteBook` clears `link`. It does not delete the entry.** A thought
   outlives the book that started it.
+- **A reply sits beside `raw`, never in it.** An entry is a short conversation
+  the reader has with themselves. Appending an answer to the transcript would
+  lose the line between what they said before a question and after it.
+- **A reply copies its question.** The reading that asked it can be removed, or
+  made again from a new angle. An answer whose question has gone is
+  unreadable — the same rule `EntryLink.quote` follows.
+- **`replies` is not indexed, so it needed no Dexie version.** It rides inside
+  the row, which is also how WP-66 will carry it into the backup with no extra
+  work.
 
 ### Other top-level items (not part of the target build)
 - `books/`, `research-paper/` — source files used to test parsing; not shipped.

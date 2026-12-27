@@ -6,23 +6,46 @@ it.
 
 ## Task
 
-**Nothing is in flight.** WP-68 and WP-69 both shipped on 2026-12-27 and are
-merged into `main`. See `docs/progress.md` for what each one does.
+**Nothing is in flight.** Everything from 2026-12-27 is merged into `main` and
+deployed. Build green: 2,785 tests across 172 files.
 
-**WP-69 is not tried on the phone yet.** The reader must speak one answer into
-a real entry. Two things only a phone can show: the sheet rises over the entry
-and the question stays readable above the box, and the answer appears under the
-entry with the question above it.
+**The reader picks the next one.** Two waypoints are open in Leg 6, and one of
+them is the one that matters.
 
-**Also shipped 2026-12-27, none of them waypoints.** The bell panel is no
-longer cut by the home page's bridge, the library's selection bar no longer
-covers the ☰ menu, and the summaries page opens on the chapter — or the part —
-the reader last finished.
+### WP-66 — the journal in the backup (recommended)
 
-**Next, when the reader picks one.** `docs/backlog.md` has WP-64 (tags and
-saved filters) and WP-66 (the journal in the backup) open in Leg 6. WP-66 is
-the one WP-69 leans on: no entry and no reply reaches Supabase until it is
-built, so the journal lives on one device.
+`entries` is not in `SYNCED_TABLES`. No entry and no reply has ever left the
+phone. The journal now holds spoken thoughts, model readings of them, and the
+reader's answers to those readings — all of it on one device, one dropped phone
+from gone. WP-69 leans on this directly.
+
+A reply sits inside its entry row, so WP-66 carries the replies with no extra
+work. That was chosen for this reason.
+
+**Read before building:** `storage/sync/sync.ts` (`SYNCED_TABLES` and the dirty
+hook), `storage/sync/remote.ts` (`userId()` returns nothing without a live
+session, and every push error is swallowed), `docs/decisions.md` on the journal,
+2026-10-18.
+
+**Blocked on a proof, not on code.** See chore 2 below. Nobody has seen one row
+from the phone in `user_rows`, so WP-66 would be built on a backup nobody has
+watched work.
+
+### WP-64 — tags and saved filters
+
+One stream, tags a model proposes and the reader keeps, filters that read like
+notebooks. `decisions.md` settles that Shape proposes the tags. `backlog.md`
+holds the ticket.
+
+## Not tried on a phone — WP-69
+
+The reader spoke one answer into one entry on 2026-12-27 and found it. Four
+things are built and unproven:
+
+1. "Say more", the door for a thought that answers no question.
+2. "Correct it" on a reply.
+3. "Remove" on a reply, which asks twice.
+4. "Read it again, with what I said after".
 
 ## Open question, waiting on the reader — no code yet
 
@@ -32,15 +55,16 @@ counter-proposal, not answered: keep the ☰ where it is and let its list follow
 the open half — reading gives Home, Library, Stats, Settings; the journal gives
 Home, Archive, Settings; the even door gives all of them.
 
-## Three chores for the reader — none needs code, none blocks WP-68
+## Three chores for the reader — none needs code
 
 1. **Run Library → Update.** It moves the shelf to `PARSER_VERSION` 39 and
-   brings back the marks that versions 37 and 38 stranded.
-2. **Prove the backup on the phone.** Open the app with a signal, wait 10
-   seconds, then look in Supabase → Table Editor → `user_rows` for rows with
-   `tbl` = `notes` and `tbl` = `tutor`. Make one new highlight; a new `notes`
-   row must appear in a minute. If the table stays empty, look at
-   `storage/sync/remote.ts` first: `userId()` returns nothing without a live
-   session, and every push error is swallowed, so an empty table proves
-   nothing by itself.
+   brings back the marks that versions 37 and 38 stranded. Open since
+   2026-10-16.
+2. **Prove the backup on the phone.** The oldest open proof in the build, and
+   the thing WP-66 waits on. Open the app with a signal, wait 10 seconds, then
+   look in Supabase → Table Editor → `user_rows` for rows with `tbl` = `notes`
+   and `tbl` = `tutor`. Make one new highlight; a new `notes` row must appear
+   in a minute. If the table stays empty, look at `storage/sync/remote.ts`
+   first: `userId()` returns nothing without a live session, and every push
+   error is swallowed, so an empty table proves nothing by itself.
 3. **Open the model picker** and say whether the free list grew past six.

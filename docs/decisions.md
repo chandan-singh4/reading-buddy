@@ -3766,3 +3766,49 @@ seven faults. Each fix below reverses or narrows an earlier choice.
 - **The ⓘ in a circle becomes a button that says "Book details".** The mark was
   something the reader had to learn, and they had to learn it again every time.
   It takes the same route, `/book/:bookId/info`.
+
+### Settled 2026-12-27 (steering a reading, answering one, and layers)
+
+- **An angle for a reading is used once and stored nowhere.** The reader can
+  say how they want one entry read, because on the entry where they know the
+  frame, pure auto-choice gives them no say. It is not kept, because a stored
+  angle is the fixed lens list the Counsel exists to avoid, arrived at by
+  accident. The box starts empty, by the reader's choice: a prefilled angle
+  steers them back to the frame the model already picked.
+- **The angle is a steer, not a command.** The model still names the frame it
+  read from and still says when the angle does not fit. An angle that could
+  overrule the guard rails is a way to ask the Counsel for a diagnosis by the
+  back door.
+- **An answer to a reading lives inside the entry, as `replies`.** An entry is
+  a short conversation the reader has with themselves. `raw` never moves:
+  appending an answer to the transcript loses the line between what they said
+  before a question and after it, which is the part worth keeping.
+- **Each reply keeps a copy of its question.** The same rule as
+  `EntryLink.quote` and `StoredNote.quote`: the reading can be removed or made
+  again from a new angle, and an answer whose question has gone is unreadable.
+- **A reply does not re-shape the entry, does not make the reading stale, and
+  never asks for a new reading by itself.** The shape is still true because
+  `raw` has not moved. The reading asked the question, so it is the answer's
+  parent, not something out of date. And the journal is not a chat with a
+  model — the asking stays manual.
+- **The reader's own words stay together, and the screen goes to them.** An
+  answer appears under the entry, not under the reading that prompted it, so a
+  month later the entry and every answer read as one piece of writing. Because
+  the reader presses the question two screens below, the screen moves to the
+  new answer and marks it for a moment.
+- **An entry answered later keeps its own day in the stream.** The archive is a
+  record of when the reader thought things, not of when they last touched a
+  row. The card says it grew.
+- **The summaries page opens on the nearest thing behind the reader.** The
+  previous part inside a chapter the author named and divided; the previous
+  chapter, whole, everywhere else. It opened on the first chapter with a
+  summary, which is the introduction in most books — and in a book whose
+  running text never names the chapter, the reader had to go back into the book
+  to learn their own chapter number first.
+- **A screen's layer numbers must be contained by that screen.** `.content` is
+  positioned with no `z-index`, so it contains nothing, and a page root that
+  stacks anything needs `isolation: isolate`. Two bugs came from this in one
+  day: the home page's bridge drew over the bell panel, and the library's
+  selection bar covered the ☰ menu. Containing them beats raising the top bar,
+  which is a number picked against every z-index on every other screen and
+  wrong again the next time one moves.
