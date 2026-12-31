@@ -60,12 +60,41 @@ const VIEWS = [
 type View = (typeof VIEWS)[number]['id']
 
 const WEEK_KEY = 'rb.journal.weekStrip'
+const LAST_PAGE_KEY = 'rb.journal.lastPage'
 
 export default function Journal() {
   const [entries, setEntries] = useState<StoredEntry[] | null>(null)
   const [speaking, setSpeaking] = useState(false)
   const [surface, cycleSurface] = useJournalSurface()
-  const [params, setParams] = useSearchParams()
+  const [address, setParams] = useSearchParams()
+
+  /*
+   * The journal reopens on the page the reader left: the view, and the week,
+   * month, day or group inside it. Every way back in is a bare `/journal`
+   * (the front door, the ☰, the entry's back link), so a bare address means
+   * "where I was". An address that names a page still wins.
+   *
+   * The saved page is drawn from the first frame, so the Feed never flashes
+   * before it, and written into the address just after: the router ignores a
+   * navigation made before its own effects have run.
+   */
+  const [saved] = useState(() => (address.toString() === '' ? readText(LAST_PAGE_KEY) : null))
+  const arriving = useRef(Boolean(saved))
+  const params = arriving.current && address.toString() === '' ? new URLSearchParams(saved ?? '') : address
+  useEffect(() => {
+    if (saved) setParams(new URLSearchParams(saved), { replace: true })
+    // Once, on arrival.
+  }, [])
+  useEffect(() => {
+    const page = address.toString()
+    // Until the saved page reaches the address, the bare one is not the
+    // reader's choice, and saving it would wipe the page they left.
+    if (arriving.current) {
+      if (page === '') return
+      arriving.current = false
+    }
+    writeText(LAST_PAGE_KEY, page)
+  }, [address])
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [weekOpen, setWeekOpen] = useState(() => readFlag(WEEK_KEY, true))
@@ -371,6 +400,22 @@ export default function Journal() {
       <SpeakSheet open={speaking} onClose={() => setSpeaking(false)} onSaved={onSaved} />
     </div>
   )
+}
+
+function readText(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeText(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Storage off: the journal opens on the Feed next time.
+  }
 }
 
 function readFlag(key: string, fallback: boolean): boolean {

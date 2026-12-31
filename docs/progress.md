@@ -119,6 +119,12 @@ Breadth is now allowed.
     `localStorage` for each period. It is not synced. A card says when the
     entries changed after the recap was written. `api/tutor.ts` has no
     tests, so the prompt is proved only on the phone.
+  - **The journal reopens on the page the reader left (same day).** The
+    view and its week, month, day or group are kept in `localStorage`
+    (`rb.journal.lastPage`). A bare `/journal` restores them. An address
+    that names a page wins. The page is drawn from the saved value in the
+    first frame, then the address is replaced. React Router ignores a
+    navigation made in a layout effect on arrival, so the first try failed.
 
 - **The summaries page opens where the reader is (2026-12-27).** Not a
   waypoint. Build green: 2,785 tests across 172 files.

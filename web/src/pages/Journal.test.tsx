@@ -259,6 +259,33 @@ describe('Journal', () => {
     expect(askJournal).toHaveBeenCalledTimes(1)
   })
 
+  it('reopens on the page the reader left', async () => {
+    await entryStore.addEntry({ raw: 'spoken today', at: dayBefore(0) })
+
+    const first = openJournal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Month' }))
+    first.unmount()
+
+    // Back in through a bare /journal, as every door into the journal is.
+    openJournal()
+    await screen.findByText(/^This month/)
+    expect(screen.getByRole('button', { name: 'Index' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('remembers the Feed too, once the reader goes back to it', async () => {
+    const first = openJournal()
+    await screen.findByText('Nothing yet')
+    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Feed' }))
+    first.unmount()
+
+    openJournal()
+    await screen.findByText('Nothing yet')
+    expect(screen.getByRole('button', { name: 'Feed' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('narrows the list as the reader searches, and lets go when search closes', async () => {
     await entryStore.addEntry({ raw: 'about the mountain' })
     await entryStore.addEntry({ raw: 'about the sea' })
