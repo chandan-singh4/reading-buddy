@@ -69,6 +69,7 @@ import {
 } from '../journal/counsel.ts'
 import { questionsIn } from '../journal/questions.ts'
 import SpeakSheet from '../journal/SpeakSheet.tsx'
+import { useJournalSurface } from '../journal/surface.ts'
 import {
   shapeEntry,
   SHAPE_BLURB,
@@ -85,6 +86,8 @@ type Side = 'shaped' | 'raw'
 export default function Entry() {
   const { entryId } = useParams<{ entryId: string }>()
   const navigate = useNavigate()
+  // The entry is a page of the journal, so it wears the journal's palette.
+  useJournalSurface()
 
   const [entry, setEntry] = useState<StoredEntry | null | undefined>(undefined)
   const [side, setSide] = useState<Side>('shaped')

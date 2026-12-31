@@ -6,6 +6,29 @@ it.
 
 ## Task
 
+**Shipped, not tried on a phone: the Journal home redesign ("Elevated
+Paper").** Not a waypoint. The reader approved the plan on 2026-12-31 and
+it is on `main`. WP-66 and WP-64 wait.
+
+- Three palettes (Warm Paper, Crisp Ivory, Evening Ink) for the journal
+  only. The reader keeps its own themes.
+- Literata as the serif. No new font.
+- Four views: Feed, Index, Calendar, Themes. Themes shows "Needs reply"
+  and any tags until WP-64 fills the tags.
+- A floating "Speak a thought" dock at the bottom.
+
+### Files in scope
+
+- `web/src/pages/Journal.tsx`, `Journal.module.css`, `Journal.test.tsx` — the screen.
+- `web/src/pages/Entry.tsx` — one line, so the entry screen uses the palette.
+- `web/src/journal/surface.ts`, `surface.css` (new) — the palettes.
+- `web/src/journal/filters.ts` (new) — search, day and "needs reply".
+- `web/src/journal/home/*` (new) — header, week strip, calendar, cards.
+- `web/src/storage/db.ts` — read only, for `StoredEntry`.
+- `web/src/styles/theme.css`, `fonts.css` — read only, for token names.
+
+## Earlier: nothing was in flight
+
 **Nothing is in flight.** Everything from 2026-12-27 is merged into `main` and
 deployed. Build green: 2,785 tests across 172 files.
 

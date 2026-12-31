@@ -1,0 +1,97 @@
+/*
+ * The journal's own three palettes ("Elevated Paper").
+ *
+ * They live on `<html data-journal-surface>` while a journal screen is
+ * mounted — see `useJournalSurface` in `surface.ts`. On `<html>` and not on
+ * the page root because the speak sheet is portalled into `<body>`, and it
+ * must wear the same paper as the page it rose from.
+ *
+ * Each palette re-points the app's own `--color-*` tokens, so every journal
+ * component that already reads them (the entry screen, the sheet) follows
+ * with no change of its own. The `--j-*` tokens are the extras the new home
+ * screen needs and the app had no name for.
+ *
+ * `html:root[…]` rather than `:root[…]` for specificity: the reader's themes
+ * are written `:root[data-theme='…']` and `:root:not([data-theme='light'])`,
+ * both (0,2,0). The extra type selector makes this (0,2,1), so the journal
+ * wins whatever theme the reader picked and wherever this file loads.
+ */
+
+html:root[data-journal-surface] {
+  --j-serif: 'Literata', Georgia, 'Times New Roman', serif;
+}
+
+html:root[data-journal-surface='warm'] {
+  --color-bg: #e9e2d4;
+  --color-surface: #f7f3ea;
+  --color-surface-raised: #efe9dc;
+  --color-text: #231d17;
+  --color-text-muted: #5b5247;
+  --color-border: rgb(110 96 78 / 0.16);
+  --color-accent: #826243;
+  --color-accent-contrast: #fdfbf7;
+
+  --j-ink-faint: #84796b;
+  --j-border-strong: rgb(110 96 78 / 0.28);
+  --j-accent-soft: rgb(130 98 67 / 0.12);
+  --j-pill-bg: rgb(130 98 67 / 0.1);
+  --j-pill-text: #6e5135;
+  --j-dock: rgb(247 243 234 / 0.9);
+  --j-shadow-card: 0 2px 10px rgb(45 34 22 / 0.05), 0 1px 2px rgb(45 34 22 / 0.04);
+  --j-shadow-dock: 0 10px 28px rgb(35 29 23 / 0.16), 0 2px 6px rgb(35 29 23 / 0.06);
+  --shadow-raised: var(--j-shadow-card);
+
+  color-scheme: light;
+}
+
+html:root[data-journal-surface='ivory'] {
+  --color-bg: #f5f2eb;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ede8de;
+  --color-text: #1c1814;
+  --color-text-muted: #524b42;
+  --color-border: rgb(82 72 60 / 0.12);
+  --color-accent: #7a593a;
+  --color-accent-contrast: #ffffff;
+
+  --j-ink-faint: #867d71;
+  --j-border-strong: rgb(82 72 60 / 0.22);
+  --j-accent-soft: rgb(122 89 58 / 0.1);
+  --j-pill-bg: #f2ece2;
+  --j-pill-text: #694c31;
+  --j-dock: rgb(255 255 255 / 0.94);
+  --j-shadow-card: 0 3px 14px rgb(30 24 18 / 0.05), 0 1px 2px rgb(30 24 18 / 0.03);
+  --j-shadow-dock: 0 12px 30px rgb(28 24 20 / 0.14), 0 2px 6px rgb(28 24 20 / 0.05);
+  --shadow-raised: var(--j-shadow-card);
+
+  color-scheme: light;
+}
+
+html:root[data-journal-surface='evening'] {
+  --color-bg: #1b1815;
+  --color-surface: #25211d;
+  --color-surface-raised: #2f2a24;
+  --color-text: #f2ece2;
+  --color-text-muted: #beb4a6;
+  --color-border: rgb(235 224 208 / 0.11);
+  --color-accent: #c09a72;
+  --color-accent-contrast: #1a1612;
+
+  --j-ink-faint: #8d8376;
+  --j-border-strong: rgb(235 224 208 / 0.2);
+  --j-accent-soft: rgb(192 154 114 / 0.16);
+  --j-pill-bg: rgb(192 154 114 / 0.15);
+  --j-pill-text: #d7b896;
+  --j-dock: rgb(37 33 29 / 0.92);
+  --j-shadow-card: 0 4px 16px rgb(0 0 0 / 0.28);
+  --j-shadow-dock: 0 14px 32px rgb(0 0 0 / 0.45);
+  --shadow-raised: var(--j-shadow-card);
+
+  color-scheme: dark;
+}
+
+/* The page under an overscroll bounce, so it never flashes the reader's
+   background between the journal and the edge of the screen. */
+html:root[data-journal-surface] body {
+  background: var(--color-bg);
+}

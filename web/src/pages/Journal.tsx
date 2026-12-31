@@ -1,34 +1,66 @@
 /**
- * The journal — every thought the reader has spoken, newest first (WP-61).
+ * The journal home — every thought the reader has spoken, newest first
+ * (WP-61), in the "Elevated Paper" design of 2026-12-31.
  *
- * One stream, cut by day. Not notebooks: `decisions.md` settled that a
- * notebook is a saved filter over this one list, and WP-64 adds the filters.
- * Until then the stream is the whole screen, which is also the honest shape
- * for a journal with four entries in it.
+ * One stream, seen four ways: Feed (paper cards), Index (one line each),
+ * Calendar (a month) and Themes (groups). Not notebooks: `decisions.md`
+ * settled that a notebook is a saved filter over this one list, and every view
+ * here is exactly that — `journal/filters.ts` narrows the same rows for all
+ * four.
  *
- * A card shows the shaped words when a shape exists, because that is the
- * readable copy, and says so on the card. Those words are markdown, so the
- * card strips the marks off them — see `journal/plain.ts`. The raw words are never gone — the
- * entry screen keeps both, side by side.
+ * The view, the day and the group live in the URL, not in state, so Back from
+ * an entry lands where the reader left rather than on a reset Feed. Written
+ * with `replace`, so switching views does not fill the history with stops.
  *
  * Outside `AppShell`, like the reading screen, and not a fifth tab in the swipe
- * row. The journal is half the app rather than a sibling of Settings, and the
- * split front door (WP-65) is how both halves will be reached.
+ * row. The journal is half the app rather than a sibling of Settings. It wears
+ * its own palette (`journal/surface.ts`), and the reader's theme is untouched.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 
-import { plainWords } from '../journal/plain.ts'
-import { shapeMark } from '../journal/shapeMark.ts'
+import { applyFilter, daysWithEntries, localDay, needsReply, tagCounts } from '../journal/filters.ts'
+import { FeedCard, IndexRow } from '../journal/home/Cards.tsx'
+import { CloseIcon, SearchIcon } from '../journal/home/Icons.tsx'
+import MonthCalendar from '../journal/home/MonthCalendar.tsx'
+import SpeakDock from '../journal/home/SpeakDock.tsx'
+import ThemesGrid from '../journal/home/ThemesGrid.tsx'
+import TopBar from '../journal/home/TopBar.tsx'
+import WeekStrip from '../journal/home/WeekStrip.tsx'
+import home from '../journal/home/home.module.css'
 import SpeakSheet from '../journal/SpeakSheet.tsx'
+import { SURFACE_LABELS, useJournalSurface } from '../journal/surface.ts'
 import { entryStore, type StoredEntry } from '../storage/index.ts'
-import styles from './page.module.css'
 import journal from './Journal.module.css'
+
+const VIEWS = [
+  { id: 'feed', label: 'Feed' },
+  { id: 'index', label: 'Index' },
+  { id: 'calendar', label: 'Calendar' },
+  { id: 'themes', label: 'Themes' },
+] as const
+type View = (typeof VIEWS)[number]['id']
+
+const WEEK_KEY = 'rb.journal.weekStrip'
 
 export default function Journal() {
   const [entries, setEntries] = useState<StoredEntry[] | null>(null)
   const [speaking, setSpeaking] = useState(false)
+  const [surface, cycleSurface] = useJournalSurface()
+  const [params, setParams] = useSearchParams()
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [weekOpen, setWeekOpen] = useState(() => readFlag(WEEK_KEY, true))
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<number | undefined>(undefined)
+
+  const view: View = VIEWS.some((v) => v.id === params.get('view')) ? (params.get('view') as View) : 'feed'
+  const day = params.get('day') ?? undefined
+  const tag = params.get('tag') ?? undefined
+  const waitingOnly = params.get('need') === 'reply'
+
+  const [month, setMonth] = useState(() => (day ? new Date(`${day}T12:00:00`) : new Date()))
 
   useEffect(() => {
     let cancelled = false
@@ -40,6 +72,8 @@ export default function Journal() {
     }
   }, [])
 
+  useEffect(() => () => window.clearTimeout(toastTimer.current), [])
+
   // Put the new row straight on the list rather than re-reading the table. The
   // sheet already handed it over, and a second read would make the entry appear
   // a beat after the sheet dropped.
@@ -47,122 +81,231 @@ export default function Journal() {
     setEntries((rows) => [entry, ...(rows ?? [])])
   }, [])
 
-  const days = useMemo(() => byDay(entries ?? []), [entries])
+  const update = useCallback(
+    (patch: Record<string, string | undefined>) => {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          for (const [key, value] of Object.entries(patch)) {
+            if (value === undefined) next.delete(key)
+            else next.set(key, value)
+          }
+          if (next.get('view') === 'feed') next.delete('view')
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setParams],
+  )
+
+  const pickDay = (key: string) => update({ day: day === key ? undefined : key })
+
+  const all = useMemo(() => entries ?? [], [entries])
+  const marked = useMemo(() => daysWithEntries(all), [all])
+  const shown = useMemo(
+    () => applyFilter(all, { day, tag, needsReply: waitingOnly, query }),
+    [all, day, tag, waitingOnly, query],
+  )
+
+  const monthKey = localDay(month).slice(0, 7)
+  const inMonth = useMemo(() => all.filter((e) => localDay(e.at).startsWith(monthKey)), [all, monthKey])
+  const calendarRows = day ? shown : shown.filter((e) => localDay(e.at).startsWith(monthKey))
+
+  const onCycle = () => {
+    const next = cycleSurface()
+    setToast(`Palette: ${SURFACE_LABELS[next]}`)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2000)
+  }
+
+  const closeSearch = () => {
+    setSearchOpen(false)
+    setQuery('')
+  }
+
+  const toggleWeek = () => {
+    setWeekOpen((open) => {
+      writeFlag(WEEK_KEY, !open)
+      return !open
+    })
+  }
+
+  const empty = entries !== null && entries.length === 0
+  const nothingMatches = !empty && entries !== null && shown.length === 0
 
   return (
-    <div className={journal.page}>
+    <div className={`${journal.page} ${journal.home}`}>
       <header className={journal.head}>
-        <Link to="/" className={journal.back}>
-          ← Reading
-        </Link>
-        <h1 className={styles.title}>Journal</h1>
-        <p className={styles.lede}>Speak a thought. The words are yours and they stay.</p>
+        <TopBar
+          searchOpen={searchOpen}
+          onToggleSearch={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+          surface={surface}
+          onCycleSurface={onCycle}
+        />
+        <h1 className={home.title}>Journal</h1>
+        <p className={home.lede}>Speak a thought. The words are yours and they stay.</p>
+
+        <div className={home.views} role="group" aria-label="View">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              className={home.view}
+              aria-pressed={view === v.id}
+              onClick={() => update({ view: v.id })}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+
+        {searchOpen && (
+          <div className={home.search}>
+            <SearchIcon />
+            <input
+              type="search"
+              className={home.searchInput}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') closeSearch()
+              }}
+              placeholder="Search thoughts, people, tags…"
+              aria-label="Search entries"
+              autoFocus
+            />
+            {query && (
+              <button type="button" className={home.iconButton} onClick={() => setQuery('')} aria-label="Clear search">
+                <CloseIcon />
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
-      <button type="button" className={journal.speak} onClick={() => setSpeaking(true)}>
-        Speak a thought
-      </button>
+      {(view === 'feed' || view === 'index') && (
+        <WeekStrip open={weekOpen} onToggle={toggleWeek} marked={marked} selected={day} onPick={pickDay} />
+      )}
 
-      {entries !== null && entries.length === 0 && (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>Nothing yet</p>
+      {view !== 'calendar' && view !== 'themes' && (day || tag || waitingOnly) && (
+        <div className={home.chips}>
+          <span>Filtered:</span>
+          {day && (
+            <button type="button" className={home.chip} onClick={() => update({ day: undefined })} aria-label="Clear the day">
+              {new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              <CloseIcon />
+            </button>
+          )}
+          {tag && (
+            <button type="button" className={home.chip} onClick={() => update({ tag: undefined })} aria-label={`Clear the tag ${tag}`}>
+              {tag}
+              <CloseIcon />
+            </button>
+          )}
+          {waitingOnly && (
+            <button type="button" className={home.chip} onClick={() => update({ need: undefined })} aria-label="Clear needs reply">
+              Needs reply
+              <CloseIcon />
+            </button>
+          )}
+        </div>
+      )}
+
+      {empty && view !== 'calendar' && (
+        <div className={`${home.card} ${home.empty}`}>
+          <p className={home.emptyTitle}>Nothing yet</p>
           <p>Your first entry will sit here.</p>
         </div>
       )}
 
-      {days.map((day) => (
-        <section key={day.key} className={journal.day}>
-          <h2 className={journal.dayMark}>{day.mark}</h2>
-          <ul className={journal.list}>
-            {day.entries.map((entry) => (
+      {view === 'feed' && (
+        <>
+          {nothingMatches && <p className={`${home.card} ${home.empty}`}>No entries match this filter.</p>}
+          <ul className={home.list}>
+            {shown.map((entry) => (
               <li key={entry.id}>
-                <Link to={`/journal/${entry.id}`} className={journal.entry}>
-                  {entry.title && <span className={journal.entryTitle}>{entry.title}</span>}
-                  {/* Words, never notation. A card has three lines, and
-                      `## Dream recollection` spends one of them on a mark the
-                      reader did not write and cannot read. */}
-                  <p className={journal.snippet}>
-                    {entry.shaped ? plainWords(entry.shaped.text) : entry.raw}
-                  </p>
-                  <span className={journal.meta}>
-                    <time dateTime={entry.at}>{clock(entry.at)}</time>
-                    <span className={journal.dot} aria-hidden="true" />
-                    <span>{shapeMark(entry)}</span>
-                    {/*
-                      * The entry was answered after it was spoken (WP-69). It
-                      * keeps its own day in the stream, because the stream is a
-                      * record of when the reader thought things and not of when
-                      * they last touched a row. So the card says it grew, and
-                      * the card is the only place that says it.
-                      */}
-                    {entry.replies && entry.replies.length > 0 && (
-                      <>
-                        <span className={journal.dot} aria-hidden="true" />
-                        <span>{grewMark(entry.replies.length)}</span>
-                      </>
-                    )}
-                  </span>
-                </Link>
+                <FeedCard entry={entry} />
               </li>
             ))}
           </ul>
-        </section>
-      ))}
+        </>
+      )}
+
+      {view === 'index' && (
+        <>
+          {nothingMatches && <p className={`${home.card} ${home.empty}`}>No entries match this filter.</p>}
+          <ul className={`${home.list} ${home.listTight}`}>
+            {shown.map((entry) => (
+              <li key={entry.id}>
+                <IndexRow entry={entry} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {view === 'calendar' && (
+        <>
+          <MonthCalendar
+            month={month}
+            onMonth={setMonth}
+            marked={marked}
+            selected={day}
+            onPick={pickDay}
+            onClear={() => update({ day: undefined })}
+            count={inMonth.length}
+          />
+          <h2 className={home.sectionLabel}>{day ? 'That day' : 'This month'}</h2>
+          {calendarRows.length === 0 ? (
+            <p className={`${home.card} ${home.empty}`}>
+              Nothing spoken {day ? 'on this day' : 'this month'}. Tap Speak a thought to add one.
+            </p>
+          ) : (
+            <ul className={`${home.list} ${home.listTight}`}>
+              {calendarRows.map((entry) => (
+                <li key={entry.id}>
+                  <IndexRow entry={entry} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {view === 'themes' && !empty && (
+        <ThemesGrid
+          waiting={all.filter(needsReply).length}
+          tags={tagCounts(all)}
+          onNeedsReply={() => update({ view: 'feed', need: 'reply', tag: undefined, day: undefined })}
+          onTag={(t) => update({ view: 'feed', tag: t, need: undefined, day: undefined })}
+        />
+      )}
+
+      <SpeakDock onSpeak={() => setSpeaking(true)} />
+
+      <div aria-live="polite">
+        {toast && <div className={home.toast}>{toast}</div>}
+      </div>
 
       <SpeakSheet open={speaking} onClose={() => setSpeaking(false)} onSaved={onSaved} />
     </div>
   )
 }
 
-/** Entries under the day they were spoken on, in the order they arrived. */
-interface Day {
-  key: string
-  mark: string
-  entries: StoredEntry[]
-}
-
-/** How many times the reader came back to this entry, in words. */
-function grewMark(count: number): string {
-  return count === 1 ? 'answered once' : `answered ${count} times`
-}
-
-/**
- * The list is already newest-first, so a day break is simply a card whose day
- * differs from the one before it. No sorting, no map of arrays.
- */
-function byDay(entries: StoredEntry[]): Day[] {
-  const days: Day[] = []
-  for (const entry of entries) {
-    const key = dayKey(new Date(entry.at))
-    const last = days[days.length - 1]
-    if (last && last.key === key) last.entries.push(entry)
-    else days.push({ key, mark: dayMark(new Date(entry.at)), entries: [entry] })
+function readFlag(key: string, fallback: boolean): boolean {
+  try {
+    const value = localStorage.getItem(key)
+    return value === null ? fallback : value === '1'
+  } catch {
+    return fallback
   }
-  return days
 }
 
-/**
- * The local calendar day, not the ISO date. A thought spoken at 23:40 belongs
- * to the reader's evening; in UTC it may already be tomorrow.
- */
-function dayKey(at: Date): string {
-  if (Number.isNaN(at.getTime())) return 'unknown'
-  return `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`
-}
-
-function dayMark(at: Date): string {
-  if (Number.isNaN(at.getTime())) return 'Undated'
-  const today = new Date()
-  if (dayKey(at) === dayKey(today)) return 'Today'
-  const yesterday = new Date(today)
-  yesterday.setDate(today.getDate() - 1)
-  if (dayKey(at) === dayKey(yesterday)) return 'Yesterday'
-  return at.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
-}
-
-/** The reader's own locale, because this is the only clock they think in. */
-function clock(iso: string): string {
-  const at = new Date(iso)
-  if (Number.isNaN(at.getTime())) return ''
-  return at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+function writeFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, value ? '1' : '0')
+  } catch {
+    // Storage off: the strip keeps its state for this visit only.
+  }
 }

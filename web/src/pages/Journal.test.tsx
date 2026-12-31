@@ -8,7 +8,7 @@
 // here, because those are what the design promised.
 import 'fake-indexeddb/auto'
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -65,19 +65,16 @@ describe('Journal', () => {
     expect(await screen.findByText('Nothing yet')).toBeTruthy()
   })
 
-  it('cuts the stream by the day the reader spoke on', async () => {
+  it('dates each card by the day the reader spoke on', async () => {
     await entryStore.addEntry({ raw: 'a thought from this morning', at: dayBefore(0) })
     await entryStore.addEntry({ raw: 'a thought from last night', at: dayBefore(1, 22) })
-    await entryStore.addEntry({ raw: 'a thought from the week before', at: dayBefore(9) })
 
     openJournal()
 
-    expect(await screen.findByText('Today')).toBeTruthy()
-    expect(screen.getByText('Yesterday')).toBeTruthy()
-    // The third is older than both, so it gets a written date rather than a
-    // word. Which date depends on the locale, so the test only claims there
-    // are three day marks and that the two nearest ones are named.
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3)
+    const today = await screen.findByRole('link', { name: /a thought from this morning/ })
+    expect(today.textContent).toContain('Today')
+    const yesterday = screen.getByRole('link', { name: /a thought from last night/ })
+    expect(yesterday.textContent).toContain('Yesterday')
   })
 
   it('puts the newest entry first', async () => {
@@ -87,7 +84,7 @@ describe('Journal', () => {
     openJournal()
 
     await screen.findByText('spoken second')
-    // Only the entry cards: "← Reading" is a link on this screen too.
+    // Only the entry cards: "Reading" is a link on this screen too.
     const cards = screen
       .getAllByRole('link')
       .filter((link) => link.getAttribute('href')?.startsWith('/journal/'))
@@ -147,5 +144,115 @@ describe('Journal', () => {
     // not jump to the day it was answered on.
     expect(card.textContent).toContain('answered 2 times')
     expect(card.querySelector('time')?.getAttribute('datetime')).toBe(entry.at)
+  })
+
+  it('switches to the reading half from the top bar', async () => {
+    openJournal()
+    await screen.findByText('Nothing yet')
+    expect(screen.getByRole('link', { name: 'Reading' }).getAttribute('href')).toBe('/')
+  })
+
+  it('shows one line per entry in the Index', async () => {
+    await entryStore.addEntry({ raw: 'the words under the title', at: dayBefore(0) })
+    const [row] = await db.entries.toArray()
+    await db.entries.update(row!.id, { title: 'A titled thought' })
+
+    openJournal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
+
+    const card = await screen.findByRole('link', { name: /A titled thought/ })
+    expect(card.textContent).toContain('the words under the title')
+    expect(screen.getByRole('button', { name: 'Index' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('narrows the list as the reader searches, and lets go when search closes', async () => {
+    await entryStore.addEntry({ raw: 'about the mountain' })
+    await entryStore.addEntry({ raw: 'about the sea' })
+
+    openJournal()
+    await screen.findByText('about the sea')
+    fireEvent.click(screen.getByRole('button', { name: 'Search entries' }))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search entries' }), {
+      target: { value: 'MOUNTAIN' },
+    })
+
+    expect(screen.queryByText('about the sea')).toBeNull()
+    expect(screen.getByText('about the mountain')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search entries' }))
+    expect(screen.getByText('about the sea')).toBeTruthy()
+  })
+
+  it('narrows the list to one day from the week strip, and lets go on a second tap', async () => {
+    await entryStore.addEntry({ raw: 'spoken today', at: dayBefore(0) })
+    await entryStore.addEntry({ raw: 'spoken two days ago', at: dayBefore(2) })
+
+    openJournal()
+    await screen.findByText('spoken today')
+    const label = dayBefore(2).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+    fireEvent.click(screen.getByRole('button', { name: label }))
+
+    expect(screen.queryByText('spoken today')).toBeNull()
+    expect(screen.getByText('spoken two days ago')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(screen.getByText('spoken today')).toBeTruthy()
+  })
+
+  it('opens the entries waiting on an answer from the Themes view', async () => {
+    const waiting = await entryStore.addEntry({ raw: 'a thought the reading asked about' })
+    await db.entries.update(waiting.id, {
+      counsel: {
+        model: 'a-free-model',
+        at: new Date().toISOString(),
+        text: '## Worth asking yourself\n\n- What would one small step be?',
+      },
+    })
+    await entryStore.addEntry({ raw: 'a thought with no reading' })
+
+    openJournal()
+    await screen.findByText('a thought with no reading')
+    // The feed card says a question is waiting.
+    expect(screen.getByRole('link', { name: /asked about/ }).textContent).toContain('1 open question')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Themes' }))
+    fireEvent.click(screen.getByRole('button', { name: /Needs reply/ }))
+
+    expect(screen.getByRole('button', { name: 'Feed' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('a thought with no reading')).toBeNull()
+    expect(screen.getByText('a thought the reading asked about')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear needs reply' }))
+    expect(screen.getByText('a thought with no reading')).toBeTruthy()
+  })
+
+  it('marks the days with entries on the calendar', async () => {
+    await entryStore.addEntry({ raw: 'spoken today', at: dayBefore(0) })
+
+    openJournal()
+    await screen.findByText('spoken today')
+    fireEvent.click(screen.getByRole('button', { name: 'Calendar' }))
+
+    const label = dayBefore(0).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(screen.getByText('That day')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /spoken today/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByText('This month')).toBeTruthy()
+  })
+
+  it('wears the journal palette, keeps the choice, and gives the page back on leaving', async () => {
+    localStorage.removeItem('rb.journal.surface')
+    const view = openJournal()
+    await screen.findByText('Nothing yet')
+    expect(document.documentElement.dataset.journalSurface).toBe('warm')
+
+    fireEvent.click(screen.getByRole('button', { name: /Change palette/ }))
+    expect(document.documentElement.dataset.journalSurface).toBe('ivory')
+    expect(localStorage.getItem('rb.journal.surface')).toBe('ivory')
+    expect(screen.getByText('Palette: Crisp Ivory')).toBeTruthy()
+
+    view.unmount()
+    expect(document.documentElement.dataset.journalSurface).toBeUndefined()
   })
 })

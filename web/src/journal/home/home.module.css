@@ -1,0 +1,797 @@
+/*
+ * The journal home, "Elevated Paper". Colours come from the journal palette
+ * in `../surface.css`; this file only lays things out.
+ *
+ * Cards have no outline: the surface colour and a soft shadow lift them off
+ * the canvas, the way a sheet of paper sits on a desk.
+ */
+
+/* ---- top bar ---- */
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+
+.switchOption {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--j-ink-faint);
+  text-decoration: none;
+}
+
+.switchOption:hover,
+.switchOption:focus-visible {
+  color: var(--color-text);
+}
+
+.switchOn {
+  background: var(--color-surface);
+  box-shadow: var(--j-shadow-card);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.iconButton:hover {
+  background: var(--j-accent-soft);
+}
+
+.iconButtonOn {
+  background: var(--j-accent-soft);
+  color: var(--j-pill-text);
+}
+
+.switchOption:focus-visible,
+.iconButton:focus-visible,
+.quiet:focus-visible,
+.weekDay:focus-visible,
+.calendarDay:focus-visible,
+.card:focus-visible,
+.view:focus-visible,
+.chip:focus-visible,
+.link:focus-visible,
+.speak:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---- title and the view switch ---- */
+
+.title {
+  margin: var(--space-3) 0 0;
+  font-family: var(--j-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.lede {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  color: var(--j-ink-faint);
+}
+
+.views {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: var(--space-3);
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+
+.view {
+  min-height: 36px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--j-ink-faint);
+  cursor: pointer;
+}
+
+.view[aria-pressed='true'] {
+  background: var(--color-surface);
+  box-shadow: var(--j-shadow-card);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* ---- search ---- */
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--j-border-strong);
+  color: var(--j-ink-faint);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border: none;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 1rem; /* 16px and up, or mobile browsers zoom on focus */
+  color: var(--color-text);
+}
+
+.searchInput::placeholder {
+  color: var(--j-ink-faint);
+}
+
+.searchInput:focus {
+  outline: none;
+}
+
+/* ---- week strip ---- */
+
+.week {
+  margin-top: var(--space-4);
+}
+
+.weekHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.eyebrow {
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--j-ink-faint);
+}
+
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 var(--space-1);
+  border: none;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--j-ink-faint);
+  cursor: pointer;
+}
+
+.quiet:hover {
+  color: var(--color-text);
+}
+
+.weekDays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: var(--space-1);
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+
+.weekDay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 6px 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  font-family: var(--font-ui);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.weekLetter {
+  font-size: 0.625rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.weekNum {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.dayToday {
+  background: var(--color-surface);
+  box-shadow: var(--j-shadow-card);
+  color: var(--color-text);
+}
+
+.dayOn {
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+}
+
+.mark {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.dayOn .mark {
+  background: currentColor;
+}
+
+.markOff {
+  visibility: hidden;
+}
+
+/* ---- active filter chips ---- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-3);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  color: var(--j-ink-faint);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: 999px;
+  background: var(--j-pill-bg);
+  color: var(--j-pill-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* ---- the list ---- */
+
+.list {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.listTight {
+  gap: 10px;
+}
+
+.card {
+  display: block;
+  border: none;
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: var(--j-shadow-card);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.16s ease;
+}
+
+.card:active {
+  transform: scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .card:active {
+    transform: none;
+  }
+}
+
+.feedCard {
+  padding: var(--space-4);
+}
+
+.cardMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: 6px;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--j-ink-faint);
+}
+
+.tag {
+  color: var(--color-accent);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.cardTitle {
+  display: block;
+  font-family: var(--j-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+/* Two lines and then stop. A card is a way back into a thought, not the
+   thought itself; the entry screen is where it is read. */
+.cardExcerpt {
+  margin: 6px 0 0;
+  font-family: var(--j-serif);
+  font-size: 0.875rem;
+  line-height: 1.52;
+  color: var(--color-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  color: var(--j-ink-faint);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.pill,
+.pillQuiet,
+.pillSoft,
+.pillOutline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pill {
+  background: var(--j-pill-bg);
+  color: var(--j-pill-text);
+}
+
+.pillQuiet,
+.pillOutline {
+  border: 1px solid var(--color-border);
+  color: var(--j-ink-faint);
+}
+
+.pillSoft {
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}
+
+/* ---- compact row (Index, Calendar) ---- */
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 16px;
+}
+
+.rowDate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 2.25rem;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+
+.rowDay {
+  font-family: var(--j-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-text);
+}
+
+.rowWeekday {
+  margin-top: 3px;
+  font-family: var(--font-ui);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--j-ink-faint);
+}
+
+.rowBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rowTitle,
+.rowExcerpt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rowTitle {
+  font-family: var(--j-serif);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.rowExcerpt {
+  margin-top: 2px;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.rowMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  color: var(--j-ink-faint);
+}
+
+.rowState {
+  margin-left: auto;
+}
+
+.stateText {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--color-text-muted);
+}
+
+.openDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* ---- calendar ---- */
+
+.calendar {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-4);
+}
+
+.calendarHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.calendarTitle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.monthName {
+  font-family: var(--j-serif);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.faint {
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  color: var(--j-ink-faint);
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.calendarLetter {
+  padding-bottom: 4px;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--j-ink-faint);
+}
+
+.calendarDay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 40px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.calendarDay.dayToday {
+  background: var(--color-surface-raised);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.calendarFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.link {
+  min-height: 32px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.sectionLabel {
+  margin: var(--space-5) 0 0;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--j-ink-faint);
+}
+
+/* ---- themes ---- */
+
+.themes {
+  margin-top: var(--space-4);
+}
+
+.themesLede,
+.themesNote {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.themesNote {
+  margin-top: var(--space-4);
+  color: var(--j-ink-faint);
+}
+
+.themesGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 116px;
+  padding: 14px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tileName {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  font-family: var(--j-serif);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.tileDetail {
+  margin-top: 2px;
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: var(--j-ink-faint);
+}
+
+/* ---- empty ---- */
+
+.empty {
+  margin-top: var(--space-4);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  color: var(--j-ink-faint);
+}
+
+.emptyTitle {
+  margin: 0 0 var(--space-1);
+  font-family: var(--j-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* ---- the dock ---- */
+
+.dock {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  /* The fade lets the last card slide under the pill instead of meeting an
+     edge. It must not catch taps meant for that card. */
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    var(--color-bg),
+    color-mix(in srgb, var(--color-bg) 75%, transparent) 45%,
+    transparent
+  );
+}
+
+.dockGlass {
+  pointer-events: auto;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--j-dock);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--j-shadow-dock);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.speak {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: none;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.speak:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speak {
+    transition: none;
+  }
+}
+
+/* ---- the palette toast ---- */
+
+.toast {
+  position: fixed;
+  top: calc(var(--space-6) + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: var(--j-shadow-dock);
+  pointer-events: none;
+}

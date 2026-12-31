@@ -91,6 +91,20 @@ Breadth is now allowed.
 
 ### Recently done
 
+- **The journal home is redesigned, "Elevated Paper" (2026-12-31).** Not a
+  waypoint. Build green: 2,804 tests across 174 files.
+  - The journal has its own three palettes: Warm Paper, Crisp Ivory and
+    Evening Ink. They are on `<html data-journal-surface>` while a journal
+    screen is open. The reader's 11 themes do not change.
+  - A Reading | Journal switch replaces "← Reading". Search and the palette
+    button sit at the top right.
+  - Four views: Feed, Index, Calendar and Themes. The view, the day and the
+    group are in the URL, so Back from an entry returns to the same view.
+  - "Needs reply" means a reading asks questions and no reply exists.
+  - Themes shows "Needs reply" and the tags. Tags stay empty until WP-64.
+  - "Speak a thought" is a floating pill at the bottom.
+  - Not tried on a phone yet.
+
 - **The summaries page opens where the reader is (2026-12-27).** Not a
   waypoint. Build green: 2,785 tests across 172 files.
   - It used to open on the first chapter that had a summary, which in most

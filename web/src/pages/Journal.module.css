@@ -7,6 +7,15 @@
   padding: var(--space-4);
   padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
   padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  /* The journal's own layers (the dock, the toast) sort inside the page and
+     never leak into anything else's. See `progress.md` on stacking. */
+  isolation: isolate;
+  overflow-x: clip;
+}
+
+/* The home screen: room under the last card for the floating Speak pill. */
+.home {
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px));
 }
 
 .head {
