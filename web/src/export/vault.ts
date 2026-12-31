@@ -1,5 +1,7 @@
+import { modelName } from '../reader/tutor.ts'
 import type {
   StoredChapterSummary,
+  StoredEntry,
   StoredConcept,
   StoredNote,
   StoredTutorThread,
@@ -59,6 +61,8 @@ export interface BookExport {
 export interface VaultInput {
   books: readonly BookExport[]
   concepts: readonly StoredConcept[]
+  /** The journal (WP-66). Absent and empty mean the same: no Journal folder. */
+  entries?: readonly StoredEntry[]
 }
 
 /** The one folder the reader drags in. */
@@ -383,6 +387,168 @@ function conceptNote(name: string, use: ConceptUse, first: StoredConcept | undef
  * Sorted, so two runs over the same data produce the same list in the same
  * order. Nothing here reads the clock.
  */
+/* --- The journal (WP-66) ---------------------------------------------------- */
+
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
+/**
+ * The moment an entry was spoken, in the reader's own clock, as the parts a
+ * path and a heading need. Written out by hand rather than with
+ * `toLocaleString`, so a note's bytes do not move with the browser's locale
+ * and `changedFiles` can still leave an untouched entry out of the next zip.
+ */
+function spoken(iso: string): { day: string; month: string; minute: string; words: string } | undefined {
+  const at = new Date(iso)
+  if (Number.isNaN(at.getTime())) return undefined
+  const y = at.getFullYear()
+  const m = pad(at.getMonth() + 1)
+  const d = pad(at.getDate())
+  const hh = pad(at.getHours())
+  const mm = pad(at.getMinutes())
+  return {
+    day: `${y}-${m}-${d}`,
+    month: `${y}-${m}`,
+    minute: `${hh}${mm}`,
+    words: `${at.getDate()} ${MONTHS[at.getMonth()]} ${y} at ${hh}:${mm}`,
+  }
+}
+
+/**
+ * A model's markdown pushed one level down, so its own `##` headings sit under
+ * the note's `##` section instead of beside it.
+ */
+function demoted(markdown: string): string {
+  return markdown
+    .trim()
+    .split('\n')
+    .map((line) => line.replace(/^(\s{0,3})(#{1,5})(\s)/u, '$1#$2$3'))
+    .join('\n')
+}
+
+const SHAPE_WORDS: Record<NonNullable<StoredEntry['shaped']>['level'], string> = {
+  tidy: 'Tidied',
+  shape: 'Shaped',
+  unpack: 'Unpacked',
+}
+
+/**
+ * The path of each entry's note.
+ *
+ * From the moment it was spoken and nothing else: that moment never changes,
+ * where a title can be proposed, kept and renamed after the first export — and
+ * a note whose path moved would leave its old copy in the vault. Two entries
+ * in the same minute take the second one's id, so neither overwrites the other.
+ */
+function entryPaths(entries: readonly StoredEntry[]): Map<string, string> {
+  const paths = new Map<string, string>()
+  const taken = new Set<string>()
+  const ordered = [...entries].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+  for (const entry of ordered) {
+    const when = spoken(entry.at)
+    let path = when
+      ? `${ROOT}/Journal/${when.month}/${when.day} ${when.minute}`
+      : `${ROOT}/Journal/Undated/${safeName(entry.id)}`
+    if (taken.has(path)) path = `${path} (${safeName(entry.id).slice(0, 6)})`
+    taken.add(path)
+    paths.set(entry.id, path)
+  }
+  return paths
+}
+
+function entryTitle(entry: StoredEntry): string {
+  if (entry.title?.trim()) return entry.title.trim()
+  const when = spoken(entry.at)
+  return when ? `Journal entry, ${when.words}` : 'Journal entry'
+}
+
+function entryNote(entry: StoredEntry, path: string): VaultFile {
+  const when = spoken(entry.at)
+  const title = entryTitle(entry)
+  const tags = ['reading-buddy', 'journal', ...entry.tags.map((tag) => safeName(tag).replace(/\s+/gu, '-'))]
+
+  const front = [
+    '---',
+    'tags:',
+    ...tags.map((tag) => `  - ${yaml(tag)}`),
+    `spoken: ${yaml(entry.at)}`,
+    ...(entry.title?.trim() ? ['aliases:', `  - ${yaml(entry.title.trim())}`] : []),
+    '---',
+  ].join('\n')
+
+  const shaped = entry.shaped
+    ? join([
+        `## ${SHAPE_WORDS[entry.shaped.level]} by ${modelName(entry.shaped.model)}`,
+        entry.editedAt ? '*Made before you corrected your words.*' : undefined,
+        demoted(entry.shaped.text),
+      ]).trimEnd()
+    : undefined
+
+  const counsel = entry.counsel
+    ? join([
+        "## A model's reading",
+        `*Written by ${modelName(entry.counsel.model)}. This is a model's opinion, not your words${
+          entry.counsel.angle ? `. It read your entry as: ${entry.counsel.angle}` : ''
+        }.*`,
+        entry.counsel.stale ? '*Written before you corrected your words.*' : undefined,
+        demoted(entry.counsel.text),
+      ]).trimEnd()
+    : undefined
+
+  const replies =
+    entry.replies && entry.replies.length > 0
+      ? join([
+          '## What you said after',
+          ...entry.replies.map((reply) =>
+            join([
+              `### ${spoken(reply.at)?.words ?? 'Later'}`,
+              reply.question ? `*Asked:* ${reply.question}` : undefined,
+              reply.raw.trim(),
+            ]).trimEnd(),
+          ),
+        ]).trimEnd()
+      : undefined
+
+  return {
+    path: `${path}.md`,
+    text: join([
+      front,
+      `# ${title}`,
+      when ? `*Spoken on ${when.words}.*` : undefined,
+      '## Your words',
+      entry.raw.trim(),
+      shaped,
+      counsel,
+      replies,
+    ]),
+  }
+}
+
+/** The journal's own index: every entry, newest first, under its month. */
+function journalIndex(entries: readonly StoredEntry[], paths: Map<string, string>): VaultFile {
+  const newest = [...entries].sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
+  const blocks: string[] = []
+  let month: string | undefined
+  for (const entry of newest) {
+    const when = spoken(entry.at)
+    const heading = when ? `${MONTHS[Number(when.month.slice(5)) - 1]} ${when.month.slice(0, 4)}` : 'Undated'
+    if (heading !== month) {
+      blocks.push(`## ${heading}`)
+      month = heading
+    }
+    const line = `- ${link(paths.get(entry.id) as string, entryTitle(entry))}`
+    const last = blocks[blocks.length - 1] as string
+    if (last.startsWith('## ')) blocks.push(line)
+    else blocks[blocks.length - 1] = `${last}\n${line}`
+  }
+  return {
+    path: `${ROOT}/Journal/Journal.md`,
+    text: join(['---\ntags:\n  - reading-buddy\n  - journal\n---', '# Journal', ...blocks]),
+  }
+}
+
 export function buildVault(input: VaultInput): VaultFile[] {
   const books = [...input.books].sort(
     (a, b) => a.meta.title.localeCompare(b.meta.title) || a.meta.id.localeCompare(b.meta.id),
@@ -430,6 +596,13 @@ export function buildVault(input: VaultInput): VaultFile[] {
     files.push(conceptNote(name, uses.get(name) as ConceptUse, known.get(name)))
   }
 
+  const entries = input.entries ?? []
+  if (entries.length > 0) {
+    const paths = entryPaths(entries)
+    for (const entry of entries) files.push(entryNote(entry, paths.get(entry.id) as string))
+    files.push(journalIndex(entries, paths))
+  }
+
   files.push({
     path: `${ROOT}/Reading Buddy.md`,
     text: join([
@@ -439,6 +612,8 @@ export function buildVault(input: VaultInput): VaultFile[] {
       'Export again whenever you like. Every note keeps the same file name, so a later export replaces these notes instead of adding a second copy of them.',
       '## Books',
       shelf.map((book) => `- ${link(book.path, book.title)}`).join('\n'),
+      entries.length > 0 ? '## Journal' : undefined,
+      entries.length > 0 ? `- ${link(`${ROOT}/Journal/Journal`, 'Every journal entry')}` : undefined,
     ]),
   })
 

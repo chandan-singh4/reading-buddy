@@ -3812,3 +3812,30 @@ seven faults. Each fix below reverses or narrows an earlier choice.
   selection bar covered the ☰ menu. Containing them beats raising the top bar,
   which is a number picked against every z-index on every other screen and
   wrong again the next time one moves.
+
+## The journal in the backup (WP-66, 2026-12-31)
+
+- **`entries` is a synced table.** A reply is inside its entry row, so the
+  replies sync with no extra work. The server needs no migration, because
+  `user_rows` has no check on `tbl`.
+- **The first upload runs once for each table, not once for each reader.**
+  `SyncState.seededTables` names the tables a device uploaded in full. A
+  device that has `seededFor` and no list uploaded the nine tables in
+  `SEEDED_BEFORE_WP66`. Thus a new table gets its own first upload. Without
+  this, a phone that synced before WP-66 would never upload its old entries.
+- **The backup is visible.** Each push records its result: the last
+  success, the last error, and the last time it found no live session.
+  Settings shows this in a Backup card with a "Back up now" button. Pushes
+  still swallow their errors. Only "Back up now" shows an error, because the
+  reader asked.
+- **The model's reading goes into the Obsidian note.** The reader chose
+  this. It goes under "A model's reading", after "Your words", and says that
+  it is a model's opinion.
+- **A journal note's path comes from the moment the entry was spoken.** For
+  example `Journal/2026-12/2026-12-31 0912.md`. A title can change after an
+  export, and a changed path leaves a second copy in the vault. The title is
+  the note's heading and an Obsidian alias. Dates in a note are written by
+  hand, not with `toLocaleString`, so the bytes do not change with the
+  browser's locale.
+- **The Recap is not synced.** It stays in `localStorage` for each period.
+  A model can write it again.

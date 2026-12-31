@@ -25,3 +25,17 @@
   padding: 0 var(--space-2);
   max-width: 100%;
 }
+
+/* The backup card: one line that says whether it works, then the detail. */
+.backupLine {
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+  line-height: var(--leading-ui);
+}
+
+.backupDetail {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-ui);
+  color: var(--color-text-muted);
+}

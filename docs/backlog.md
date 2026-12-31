@@ -496,8 +496,8 @@
   filters that read like notebooks · *after 62*
 - [x] **WP-65 The split front door** — inhale and exhale, the lip, the bridge on
   the seam · *shipped 2026-10-19*
-- [ ] **WP-66 The journal in the backup** — Supabase rows and the Drive export ·
-  *after 61*
+- [x] **WP-66 The journal in the backup** — Supabase rows and the Drive export ·
+  *after 61* — shipped 2026-12-31. A Backup card in Settings shows that it works.
 
 ---
 

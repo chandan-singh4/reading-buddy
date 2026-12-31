@@ -22,7 +22,8 @@ Breadth is now allowed.
 - **One chore is still open from 2026-10-16:** run **Library → Update** one
   time. It moves the shelf to `PARSER_VERSION` 39 and brings back the marks
   that versions 37 and 38 stranded. Nothing was ever deleted.
-- **Not proved yet: rows from the phone in `user_rows`.** `storage/sync/` copies
+- **Not proved yet: rows from the phone in `user_rows`.** WP-66 added a
+  Backup card in Settings that answers this on the phone. `storage/sync/` copies
   eleven tables to Supabase. The reader ran `0008_user_rows.sql` and the table
   exists. Nobody has seen one row from the phone in it. This is the oldest open
   proof in the build.
@@ -90,6 +91,18 @@ Breadth is now allowed.
   and it reproduces on an untouched `HEAD`. It is load order, not the work.
 
 ### Recently done
+
+- **WP-66 — the journal in the backup (shipped 2026-12-31).** Build green:
+  2,835 tests across 177 files.
+  - `entries` is in `SYNCED_TABLES`. Replies go with their entry.
+  - The first upload now runs once for each table. A phone that synced
+    before WP-66 uploads its old entries on its next sync.
+  - Settings has a **Backup** card: the last backup, the last error, the
+    changes waiting, and "Back up now".
+  - The Obsidian export has a `Journal` folder. One note for each entry:
+    your words, the shape, the model's reading, and your replies.
+  - **Not tried on a phone.** The Backup card is now the proof. If it says
+    "Backed up", rows are in `user_rows`.
 
 - **The journal home is redesigned, "Elevated Paper" (2026-12-31).** Not a
   waypoint. Build green: 2,804 tests across 174 files.

@@ -4,7 +4,8 @@
  * ## Why this exists
  *
  * Notes, highlights, Veda's conversations, reading sessions, summaries, saved
- * words and examinations were device-local by decision — each one was "a cloud
+ * words and examinations — and, since WP-66, the journal — were device-local
+ * by decision — each one was "a cloud
  * table, a cached read and an outbox entry, not one method", and the cost was
  * accepted. On 2026-09-23 the cost arrived: Android Chrome ran short of space,
  * cleared the origin without asking, and months of notes and every session went
@@ -60,7 +61,28 @@ export const SYNCED_TABLES = [
   'vocabulary',
   'questionBanks',
   'misses',
+  // WP-66. The journal: the reader's spoken words, the model's shapes and
+  // readings of them, and their replies, which live inside the entry row.
+  'entries',
 ] as const
+
+/**
+ * The tables every device had uploaded in full before `seededTables` was
+ * recorded. A device that says it is seeded for this reader, and names no
+ * tables, seeded exactly these — so only a table added since needs its first
+ * upload. Never edit this list; add to `SYNCED_TABLES` instead.
+ */
+const SEEDED_BEFORE_WP66: readonly string[] = [
+  'notes',
+  'tutor',
+  'sessions',
+  'summaries',
+  'concepts',
+  'digests',
+  'vocabulary',
+  'questionBanks',
+  'misses',
+]
 
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
@@ -103,6 +125,36 @@ interface SyncState {
   cursor?: string
   /** The reader whose device rows have been uploaded in full once. */
   seededFor?: string
+  /**
+   * Which tables that full upload covered. A table added to `SYNCED_TABLES`
+   * later is missing here, and gets its own first upload. Absent on a device
+   * seeded before this was recorded: see `SEEDED_BEFORE_WP66`.
+   */
+  seededTables?: string[]
+  /** ISO 8601. The last push that reached the server. */
+  lastSavedAt?: string
+  /** The last push that failed, in the words of the error. Cleared by a success. */
+  lastError?: string
+  lastErrorAt?: string
+  /** ISO 8601. The last push that found nobody signed in, or no signal. */
+  lastNoSessionAt?: string
+}
+
+/**
+ * What the reader can be told about the backup.
+ *
+ * It exists because every push error is swallowed — a sync is housekeeping,
+ * and a failure must not break the screen. The cost was that an empty
+ * `user_rows` proved nothing: nobody could tell "never ran" from "failed every
+ * time". This is the record that tells them apart.
+ */
+export interface SyncStatus {
+  /** Changes waiting to be sent. */
+  pending: number
+  lastSavedAt?: string
+  lastError?: string
+  lastErrorAt?: string
+  lastNoSessionAt?: string
 }
 
 export type SyncDB = Dexie & {
@@ -164,6 +216,8 @@ export interface Sync {
   pending(): Promise<number>
   /** Whether the device holds no row in any synced table. */
   isEmpty(): Promise<boolean>
+  /** How the backup stands, for the Settings line. */
+  status(): Promise<SyncStatus>
   /** Remove the hooks. Tests only. */
   stop(): void
 }
@@ -252,6 +306,23 @@ export function createSync(options: SyncOptions): Sync {
     return (await queue.meta.get('state')) ?? { id: 'state' }
   }
 
+  /** Change some fields of the state, in one transaction so two writers can't
+      undo each other. */
+  async function patchState(patch: Partial<SyncState>): Promise<void> {
+    await queue.transaction('rw', queue.meta, async () => {
+      await queue.meta.put({ ...(await state()), ...patch, id: 'state' })
+    })
+  }
+
+  /** Recording a result must never be the thing that fails a push. */
+  async function record(patch: Partial<SyncState>): Promise<void> {
+    try {
+      await patchState(patch)
+    } catch {
+      // The status line is a little older than it should be. Nothing else.
+    }
+  }
+
   function push(): Promise<void> {
     // Chained rather than skipped: a write that lands during a push must be
     // sent by a push that starts after it, not dropped because one was running.
@@ -262,7 +333,23 @@ export function createSync(options: SyncOptions): Sync {
 
   async function sendQueue(): Promise<void> {
     const userId = await remote.userId()
-    if (!userId) return
+    if (!userId) {
+      await record({ lastNoSessionAt: new Date(now()).toISOString() })
+      return
+    }
+    try {
+      await sendAll(userId)
+    } catch (error) {
+      await record({
+        lastError: error instanceof Error ? error.message : String(error),
+        lastErrorAt: new Date(now()).toISOString(),
+      })
+      throw error
+    }
+    await record({ lastSavedAt: new Date(now()).toISOString(), lastError: undefined, lastErrorAt: undefined })
+  }
+
+  async function sendAll(userId: string): Promise<void> {
     const waiting = await queue.dirty.toArray()
     for (let i = 0; i < waiting.length; i += PUSH_BATCH) {
       const batch = waiting.slice(i, i + PUSH_BATCH)
@@ -353,9 +440,11 @@ export function createSync(options: SyncOptions): Sync {
    */
   async function seed(userId: string): Promise<void> {
     const saved = await state()
-    if (saved.seededFor === userId) return
+    const done = saved.seededFor === userId ? (saved.seededTables ?? SEEDED_BEFORE_WP66) : []
+    const missing = SYNCED_TABLES.filter((tbl) => !done.includes(tbl))
+    if (missing.length === 0) return
     const keys: Array<{ tbl: string; key: string }> = []
-    for (const tbl of SYNCED_TABLES) {
+    for (const tbl of missing) {
       for (const primKey of await local.table(tbl).toCollection().primaryKeys()) {
         keys.push({ tbl, key: JSON.stringify(primKey) })
       }
@@ -368,7 +457,12 @@ export function createSync(options: SyncOptions): Sync {
           .filter(({ tbl, key }) => !already.has(`${tbl}\u0000${key}`))
           .map(({ tbl, key }) => ({ tbl, key, at, stamp: `${now()}-${(counter += 1)}` })),
       )
-      await queue.meta.put({ ...(await state()), id: 'state', seededFor: userId })
+      await queue.meta.put({
+        ...(await state()),
+        id: 'state',
+        seededFor: userId,
+        seededTables: [...SYNCED_TABLES],
+      })
     })
   }
 
@@ -399,6 +493,16 @@ export function createSync(options: SyncOptions): Sync {
         if ((await local.table(tbl).limit(1).count()) > 0) return false
       }
       return true
+    },
+    async status() {
+      const saved = await state()
+      return {
+        pending: await queue.dirty.count(),
+        lastSavedAt: saved.lastSavedAt,
+        lastError: saved.lastError,
+        lastErrorAt: saved.lastErrorAt,
+        lastNoSessionAt: saved.lastNoSessionAt,
+      }
     },
     stop() {
       if (timer !== undefined) clearTimeout(timer)

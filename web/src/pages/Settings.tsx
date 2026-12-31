@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { useSession } from '../auth/useSession.ts'
 import ExportVault from '../export/ExportVault.tsx'
+import Backup from './Backup.tsx'
 import RestoreVault from '../export/RestoreVault.tsx'
 import {
   arrange,
@@ -50,6 +51,8 @@ export default function Settings() {
           </div>
         </section>
       ) : null}
+
+      {backend === 'cloud' && session.status === 'signed-in' ? <Backup /> : null}
 
       <SummaryModel />
 

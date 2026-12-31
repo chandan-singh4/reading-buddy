@@ -9,10 +9,10 @@ import { activeBackend } from '../backend.ts'
 import { isCloudConfigured, onAuthChange } from '../cloud/client.ts'
 import { db } from '../db.ts'
 import { supabaseRemote } from './remote.ts'
-import { createSync, createSyncDb, type Sync } from './sync.ts'
+import { createSync, createSyncDb, type Sync, type SyncStatus } from './sync.ts'
 
 export { SYNCED_TABLES, createSync, createSyncDb } from './sync.ts'
-export type { CloudRow, OutgoingRow, Sync, SyncRemote, SyncResult } from './sync.ts'
+export type { CloudRow, OutgoingRow, Sync, SyncRemote, SyncResult, SyncStatus } from './sync.ts'
 
 /** Pull again this often while the app is open and in view. */
 const EVERY_MS = 5 * 60 * 1000
@@ -74,6 +74,19 @@ export async function startSync(): Promise<void> {
     first.catch(() => {}),
     new Promise<void>((resolve) => setTimeout(resolve, RESTORE_WAIT_MS)),
   ])
+}
+
+/** How the backup stands, or undefined where there is no backup to run. */
+export async function backupStatus(): Promise<SyncStatus | undefined> {
+  return sync?.status()
+}
+
+/**
+ * Pull and push now, for the reader's "Back up now". Unlike every other
+ * trigger this one lets the error through: the reader asked, so they are told.
+ */
+export async function backUpNow(): Promise<void> {
+  await sync?.run()
 }
 
 /**

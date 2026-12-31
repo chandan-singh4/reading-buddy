@@ -8,7 +8,7 @@ import 'fake-indexeddb/auto'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { createDb, type ReadingBuddyDB, type StoredNote, type StoredSession } from '../db.ts'
+import { createDb, type ReadingBuddyDB, type StoredEntry, type StoredNote, type StoredSession } from '../db.ts'
 import { createSync, createSyncDb, type CloudRow, type OutgoingRow, type Sync, type SyncRemote } from './sync.ts'
 
 const USER = 'reader-1'
@@ -214,5 +214,83 @@ describe('sync', () => {
     ).rejects.toThrow('abort')
     await settle()
     expect(cloud.rows.size).toBe(0)
+  })
+
+  // WP-66.
+  it('sends a journal entry with its replies inside it', async () => {
+    const entry: StoredEntry = {
+      id: 'e1',
+      at: '2026-12-31T09:00:00.000Z',
+      raw: 'a thought spoken on the last day of the year',
+      tags: [],
+      replies: [{ id: 'r1', at: '2026-12-31T10:00:00.000Z', raw: 'and an answer to it' }],
+    }
+    await local.entries.put(entry)
+    await settle()
+
+    const row = cloud.rows.get(`${USER}|entries|${JSON.stringify('e1')}`)
+    expect((row?.data as StoredEntry).replies?.[0]?.raw).toBe('and an answer to it')
+
+    // And a new phone gets it back.
+    const phone = device(cloud.remote())
+    await phone.s.run()
+    expect((await phone.db.entries.get('e1'))?.raw).toBe(entry.raw)
+  })
+
+  it('uploads the journal of a device that synced before the journal did, and nothing else again', async () => {
+    // A phone that finished its first upload before WP-66: it says it is
+    // seeded for this reader, and names no tables.
+    n += 1
+    const db = createDb(`sync-local-${n}`)
+    const q = createSyncDb(`sync-queue-${n}`)
+    opened.push(db, q)
+    await db.notes.put(note('n1', 'uploaded long ago'))
+    await db.entries.put({ id: 'e1', at: '2026-12-01T09:00:00.000Z', raw: 'never left the phone', tags: [] })
+    await q.meta.put({ id: 'state', userId: USER, seededFor: USER })
+
+    const s = createSync({ local: db, queue: q, remote: cloud.remote(), pushDelayMs: 1 })
+    syncs.push(s)
+    await s.run()
+
+    expect([...cloud.rows.values()].map((row) => row.tbl)).toEqual(['entries'])
+
+    const pushes = cloud.pushes
+    await s.run()
+    expect(cloud.pushes).toBe(pushes)
+  })
+
+  it('records how the last push went, so the reader can be told', async () => {
+    let signedIn: string | undefined
+    let refuse = false
+    const remote = cloud.remote()
+    const phone = device({
+      ...remote,
+      userId: async () => signedIn,
+      push: async (user, rows) => {
+        if (refuse) throw new Error('Could not save your notes: permission denied')
+        return remote.push(user, rows)
+      },
+    })
+
+    await phone.db.notes.put(note('n1', 'a'))
+    await settle(phone.s)
+    let status = await phone.s.status()
+    expect(status.pending).toBe(1)
+    expect(status.lastNoSessionAt).toBeTruthy()
+    expect(status.lastSavedAt).toBeUndefined()
+
+    signedIn = USER
+    refuse = true
+    await expect(phone.s.push()).rejects.toThrow('permission denied')
+    status = await phone.s.status()
+    expect(status.lastError).toContain('permission denied')
+    expect(status.pending).toBe(1)
+
+    refuse = false
+    await phone.s.push()
+    status = await phone.s.status()
+    expect(status.lastSavedAt).toBeTruthy()
+    expect(status.lastError).toBeUndefined()
+    expect(status.pending).toBe(0)
   })
 })

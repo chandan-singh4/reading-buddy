@@ -6,15 +6,19 @@ it.
 
 ## Task
 
-**In flight: WP-66, the journal in the backup.** Started 2026-12-31. Plan
-shown to the reader; waiting for approval.
+**Shipped, not tried on a phone: WP-66, the journal in the backup.**
+2026-12-31. The reader approved the plan, with the model's reading in the
+Obsidian notes.
+
+**Next for the reader:** open Settings → Backup on the phone. "Backed up
+… ago" proves the backup. An error there names the cause.
 
 ### Files in scope
 
 - `web/src/storage/sync/sync.ts`, `sync.test.ts` — add `entries`; seed a new table on a seeded device.
 - `web/src/storage/sync/remote.ts`, `index.ts` — keep the last push result for the status line.
 - `web/src/export/vault.ts`, `gather.ts`, `vault.test.ts` — journal notes in the vault.
-- `web/src/pages/Settings.tsx` — the backup status line.
+- `web/src/pages/Settings.tsx`, `Backup.tsx` (new), `Backup.test.tsx` (new) — the backup status card.
 - `supabase/migrations/0008_user_rows.sql` — read only. No `tbl` check, so no migration.
 
 ## Earlier: the Journal home redesign (shipped 2026-12-31)
@@ -74,7 +78,7 @@ Home, Archive, Settings; the even door gives all of them.
 1. **Run Library → Update.** It moves the shelf to `PARSER_VERSION` 39 and
    brings back the marks that versions 37 and 38 stranded. Open since
    2026-10-16.
-2. **Prove the backup on the phone.** The oldest open proof in the build, and
+2. **Prove the backup on the phone.** Since WP-66: open Settings → Backup. The oldest open proof in the build, and
    the thing WP-66 waits on. Open the app with a signal, wait 10 seconds, then
    look in Supabase → Table Editor → `user_rows` for rows with `tbl` = `notes`
    and `tbl` = `tutor`. Make one new highlight; a new `notes` row must appear

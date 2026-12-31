@@ -1,4 +1,4 @@
-import { repository } from '../storage/index.ts'
+import { entryStore, repository } from '../storage/index.ts'
 import { noteStore } from '../storage/notes.ts'
 import { conceptStore, summaryStore } from '../storage/summaries.ts'
 import { tutorStore } from '../storage/tutor.ts'
@@ -15,12 +15,13 @@ import type { BookExport, VaultInput } from './vault.ts'
  * a missing one: it looks like the export failed.
  */
 export async function gatherVault(): Promise<VaultInput> {
-  const [books, summaries, notes, threads, concepts] = await Promise.all([
+  const [books, summaries, notes, threads, concepts, entries] = await Promise.all([
     repository.listBooks(),
     summaryStore.all(),
     noteStore.allNotes(),
     tutorStore.allThreads(),
     conceptStore.rows(),
+    entryStore.listEntries(),
   ])
 
   const exported: BookExport[] = []
@@ -34,5 +35,5 @@ export async function gatherVault(): Promise<VaultInput> {
     if (mine.summaries.length + mine.notes.length + mine.threads.length > 0) exported.push(mine)
   }
 
-  return { books: exported, concepts }
+  return { books: exported, concepts, entries }
 }
