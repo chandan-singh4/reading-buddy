@@ -100,7 +100,7 @@ export function daysWithEntries(entries: StoredEntry[]): Set<string> {
  */
 export const WEEK_STARTS_ON = 0
 
-export type PeriodKind = 'week' | 'month'
+export type PeriodKind = 'week' | 'month' | 'year'
 
 /** A stretch of local days: `start` is in it, `end` is the first day after. */
 export interface Period {
@@ -111,6 +111,7 @@ export interface Period {
 
 /** The week or month that holds `at`. */
 export function periodOf(kind: PeriodKind, at: Date): Period {
+  if (kind === 'year') return { kind, ...yearOf(at) }
   if (kind === 'month') {
     return {
       kind,
@@ -127,9 +128,11 @@ export function periodOf(kind: PeriodKind, at: Date): Period {
 export function shiftPeriod(period: Period, steps: number): Period {
   const { start } = period
   const at =
-    period.kind === 'month'
-      ? new Date(start.getFullYear(), start.getMonth() + steps, 1)
-      : new Date(start.getFullYear(), start.getMonth(), start.getDate() + steps * 7)
+    period.kind === 'year'
+      ? new Date(start.getFullYear() + steps, 0, 1)
+      : period.kind === 'month'
+        ? new Date(start.getFullYear(), start.getMonth() + steps, 1)
+        : new Date(start.getFullYear(), start.getMonth(), start.getDate() + steps * 7)
   return periodOf(period.kind, at)
 }
 
@@ -140,4 +143,29 @@ export function inPeriod(entry: StoredEntry, period: Period): boolean {
 
 export function samePeriod(a: Period, b: Period): boolean {
   return a.kind === b.kind && a.start.getTime() === b.start.getTime()
+}
+
+/** The bounds of the year that holds `at`. */
+function yearOf(at: Date): { start: Date; end: Date } {
+  return { start: new Date(at.getFullYear(), 0, 1), end: new Date(at.getFullYear() + 1, 0, 1) }
+}
+
+/**
+ * The weeks that touch a month, each one whole. A week that starts in the
+ * month before still counts as this month's first week: a reader thinks of
+ * "the first week of December", not of the three days of it that are left.
+ */
+export function weeksOfMonth(month: Period): Period[] {
+  const weeks: Period[] = []
+  let week = periodOf('week', month.start)
+  while (week.start < month.end) {
+    weeks.push(week)
+    week = shiftPeriod(week, 1)
+  }
+  return weeks
+}
+
+/** The twelve months of the year that holds `at`. */
+export function monthsOfYear(at: Date): Period[] {
+  return Array.from({ length: 12 }, (_, m) => periodOf('month', new Date(at.getFullYear(), m, 1)))
 }

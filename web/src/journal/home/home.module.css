@@ -871,3 +871,138 @@
   font-family: var(--font-ui);
   font-size: 0.75rem;
 }
+
+/* ---- Index: tiles for the weeks of a month and the months of a year ---- */
+
+.tiles {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.tilesMonths {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.periodTile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 92px;
+  padding: 14px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tilesMonths .periodTile {
+  min-height: 80px;
+  padding: 12px;
+}
+
+.periodTile:disabled {
+  opacity: 0.4;
+  cursor: default;
+  box-shadow: none;
+}
+
+.periodTile:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.periodTileNow {
+  box-shadow: var(--j-shadow-card), inset 0 0 0 1.5px var(--color-accent);
+}
+
+.periodTileName {
+  font-family: var(--j-serif);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.periodTileCount {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  font-family: var(--j-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.periodTileEmpty .periodTileCount {
+  color: var(--j-ink-faint);
+}
+
+/* ---- Index: the recap ---- */
+
+.recapAsk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: var(--space-3);
+}
+
+.recapButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--j-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--j-pill-text);
+  cursor: pointer;
+}
+
+.recapButton:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.recapButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.recap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  background: var(--j-accent-soft);
+  box-shadow: none;
+}
+
+.recapText {
+  margin: 0;
+  font-family: var(--j-serif);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-text);
+}
+
+.recapStale,
+.recapFault {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.recapFault {
+  margin-top: var(--space-2);
+  text-align: center;
+}

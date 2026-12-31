@@ -10,16 +10,25 @@ import 'fake-indexeddb/auto'
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { db } from '../storage/db.ts'
 import { entryStore } from '../storage/index.ts'
+import { askJournal } from '../journal/relay.ts'
 import Journal from './Journal.tsx'
+
+// No test here may reach a model. The recap test answers for one.
+vi.mock('../journal/relay.ts', async (original) => ({
+  ...(await original<typeof import('../journal/relay.ts')>()),
+  askJournal: vi.fn(),
+}))
 
 afterEach(cleanup)
 
 beforeEach(async () => {
   await db.entries.clear()
+  localStorage.clear()
+  vi.mocked(askJournal).mockReset()
 })
 
 /** A date at a fixed hour, `daysBack` days before today, in local time. */
@@ -176,25 +185,78 @@ describe('Journal', () => {
     expect(screen.getByText('A titled thought')).toBeTruthy()
   })
 
-  it('pages the Index by month', async () => {
+  it('shows a month as week tiles, and opens a week from its tile', async () => {
     await entryStore.addEntry({ raw: 'spoken today', at: dayBefore(0) })
-    const lastMonth = new Date()
-    lastMonth.setDate(1)
-    lastMonth.setMonth(lastMonth.getMonth() - 1)
-    lastMonth.setHours(9, 0, 0, 0)
-    await entryStore.addEntry({ raw: 'spoken last month', at: lastMonth })
 
     openJournal()
     fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
     fireEvent.click(screen.getByRole('button', { name: 'Month' }))
 
     expect(screen.getByText(/^This month/)).toBeTruthy()
-    expect(screen.getByText('spoken today')).toBeTruthy()
-    expect(screen.queryByText('spoken last month')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
-    expect(screen.getByText('spoken last month')).toBeTruthy()
+    // Tiles, not rows: the entry itself is one level down.
     expect(screen.queryByText('spoken today')).toBeNull()
+    const tile = screen.getAllByRole('button', { name: /^Week \d, 1 entry$/ })
+    expect(tile).toHaveLength(1)
+
+    fireEvent.click(tile[0]!)
+    expect(screen.getByRole('button', { name: 'Week' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('spoken today')).toBeTruthy()
+  })
+
+  it('shows a year as twelve month tiles, and opens a month from its tile', async () => {
+    await entryStore.addEntry({ raw: 'spoken today', at: dayBefore(0) })
+
+    openJournal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Year' }))
+
+    expect(screen.getByText(/^This year/)).toBeTruthy()
+    const thisMonth = new Date().toLocaleDateString(undefined, { month: 'long' })
+    fireEvent.click(screen.getByRole('button', { name: `${thisMonth}, 1 entry` }))
+    expect(screen.getByRole('button', { name: 'Month' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText(/^This month/)).toBeTruthy()
+  })
+
+  it('turns the Index page with a swipe, and stops at the present', async () => {
+    await entryStore.addEntry({ raw: 'spoken today', at: dayBefore(0) })
+
+    openJournal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
+    const page = screen.getByText('This week').closest('section')!.parentElement!
+    const swipe = (fromX: number, toX: number) => {
+      fireEvent.touchStart(page, { touches: [{ clientX: fromX, clientY: 300 }] })
+      fireEvent.touchEnd(page, { changedTouches: [{ clientX: toX, clientY: 305 }] })
+    }
+
+    swipe(300, 100) // left: toward the future, and there is none
+    expect(screen.getByText('This week')).toBeTruthy()
+
+    swipe(100, 300) // right: back a week
+    expect(screen.getByText('Last week')).toBeTruthy()
+    expect(screen.queryByText('spoken today')).toBeNull()
+
+    swipe(300, 100)
+    expect(screen.getByText('This week')).toBeTruthy()
+  })
+
+  it('sums up a week only when asked, and keeps the recap', async () => {
+    await entryStore.addEntry({ raw: 'spoken today', at: dayBefore(0) })
+    vi.mocked(askJournal).mockResolvedValueOnce({ text: 'You wrote about today.', model: 'a-free-model' })
+
+    const view = openJournal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
+    expect(askJournal).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sum up this week' }))
+    expect(await screen.findByText('You wrote about today.')).toBeTruthy()
+    expect(vi.mocked(askJournal).mock.calls[0]![0]).toBe('recap')
+
+    // Opened again, it reads the kept copy and asks nobody.
+    view.unmount()
+    openJournal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
+    expect(await screen.findByText('You wrote about today.')).toBeTruthy()
+    expect(askJournal).toHaveBeenCalledTimes(1)
   })
 
   it('narrows the list as the reader searches, and lets go when search closes', async () => {

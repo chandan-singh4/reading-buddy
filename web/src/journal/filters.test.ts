@@ -4,6 +4,8 @@ import type { StoredEntry } from '../storage/index.ts'
 import {
   applyFilter,
   inPeriod,
+  monthsOfYear,
+  weeksOfMonth,
   localDay,
   needsReply,
   openQuestions,
@@ -98,5 +100,25 @@ describe('periods', () => {
     const week = periodOf('week', new Date(2026, 11, 31))
     expect(inPeriod(entry({ at: new Date(2027, 0, 2, 23, 59).toISOString() }), week)).toBe(true)
     expect(inPeriod(entry({ at: new Date(2027, 0, 3, 0, 0).toISOString() }), week)).toBe(false)
+  })
+})
+
+describe('tiles', () => {
+  it('gives a month every week that touches it, each one whole', () => {
+    const weeks = weeksOfMonth(periodOf('month', new Date(2026, 11, 15)))
+    expect(weeks.map((w) => localDay(w.start))).toEqual([
+      '2026-11-29',
+      '2026-12-06',
+      '2026-12-13',
+      '2026-12-20',
+      '2026-12-27',
+    ])
+  })
+
+  it('gives a year its twelve months, and steps a year at a time', () => {
+    const months = monthsOfYear(new Date(2026, 5, 1))
+    expect(months).toHaveLength(12)
+    expect(localDay(months[11]!.start)).toBe('2026-12-01')
+    expect(localDay(shiftPeriod(periodOf('year', new Date(2026, 5, 1)), -1).start)).toBe('2025-01-01')
   })
 })

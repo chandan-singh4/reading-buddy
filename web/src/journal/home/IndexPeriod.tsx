@@ -1,14 +1,18 @@
 /**
  * The head of the Index: Week or Month, and which one.
  *
- * The Feed is the whole stream; the Index is the stream cut into pages, one
- * week or one month at a time, so the reader can look at a stretch of their
- * life without the rest of it scrolling past. The arrows stop at the present:
- * there is nothing to read in next week.
+ * The Feed is the whole stream; the Index is the stream cut into pages — a
+ * week, a month or a year at a time — so the reader can look at a stretch of
+ * their life without the rest of it scrolling past. A year opens into month
+ * tiles and a month into week tiles; a week is the entries themselves. The
+ * arrows (and a swipe) stop at the present: there is nothing to read in next
+ * week.
  */
 
 import { samePeriod, type Period, type PeriodKind } from '../filters.ts'
 import styles from './home.module.css'
+
+const KIND_LABELS: Record<PeriodKind, string> = { week: 'Week', month: 'Month', year: 'Year' }
 
 export default function IndexPeriod({
   period,
@@ -29,12 +33,12 @@ export default function IndexPeriod({
   waiting: number
 }) {
   const now = samePeriod(period, current)
-  const word = period.kind === 'week' ? 'week' : 'month'
+  const word = period.kind
 
   return (
     <section className={styles.period} aria-label="Index period">
       <div className={styles.periodKinds} role="group" aria-label="Index by">
-        {(['week', 'month'] as const).map((kind) => (
+        {(['week', 'month', 'year'] as const).map((kind) => (
           <button
             key={kind}
             type="button"
@@ -42,7 +46,7 @@ export default function IndexPeriod({
             aria-pressed={period.kind === kind}
             onClick={() => onKind(kind)}
           >
-            {kind === 'week' ? 'Week' : 'Month'}
+            {KIND_LABELS[kind]}
           </button>
         ))}
       </div>
@@ -86,6 +90,10 @@ export default function IndexPeriod({
  */
 export function periodName(period: Period, current: Period): string {
   const back = Math.round((current.start.getTime() - period.start.getTime()) / 86_400_000)
+  if (period.kind === 'year') {
+    const year = String(period.start.getFullYear())
+    return back === 0 ? `This year · ${year}` : year
+  }
   if (period.kind === 'month') {
     const name = period.start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
     return back === 0 ? `This month · ${name}` : name

@@ -25,15 +25,21 @@ import {
   daysWithEntries,
   inPeriod,
   localDay,
+  monthsOfYear,
   needsReply,
   periodOf,
   shiftPeriod,
   tagCounts,
+  weeksOfMonth,
+  type Period,
   type PeriodKind,
 } from '../journal/filters.ts'
 import { FeedCard, IndexRow } from '../journal/home/Cards.tsx'
 import { CloseIcon, SearchIcon } from '../journal/home/Icons.tsx'
 import IndexPeriod from '../journal/home/IndexPeriod.tsx'
+import PeriodRecap from '../journal/home/PeriodRecap.tsx'
+import PeriodTiles from '../journal/home/PeriodTiles.tsx'
+import { useSwipe } from '../journal/home/useSwipe.ts'
 import MonthCalendar from '../journal/home/MonthCalendar.tsx'
 import SpeakDock from '../journal/home/SpeakDock.tsx'
 import ThemesGrid from '../journal/home/ThemesGrid.tsx'
@@ -70,9 +76,10 @@ export default function Journal() {
   const day = params.get('day') ?? undefined
   const tag = params.get('tag') ?? undefined
   const waitingOnly = params.get('need') === 'reply'
-  // The Index pages through the stream a week or a month at a time. `at` is
-  // any day inside the page; absent, the page that holds today.
-  const by: PeriodKind = params.get('by') === 'month' ? 'month' : 'week'
+  // The Index pages through the stream a week, a month or a year at a time.
+  // `at` is any day inside the page; absent, the page that holds today.
+  const byParam = params.get('by')
+  const by: PeriodKind = byParam === 'month' || byParam === 'year' ? byParam : 'week'
   const at = params.get('at') ?? undefined
 
   const [month, setMonth] = useState(() => (day ? new Date(`${day}T12:00:00`) : new Date()))
@@ -127,13 +134,32 @@ export default function Journal() {
   const period = periodOf(by, at ? new Date(`${at}T12:00:00`) : today)
   const currentPeriod = periodOf(by, today)
   // The day from the week strip belongs to the Feed; the Index has its own page.
-  const indexRows = useMemo(
-    () => applyFilter(all, { tag, needsReply: waitingOnly, query }).filter((e) => inPeriod(e, period)),
-    // `period` is a new object every render; its kind and start identify it.
-    [all, tag, waitingOnly, query, period.kind, period.start.getTime()],
+  const filtered = useMemo(
+    () => applyFilter(all, { tag, needsReply: waitingOnly, query }),
+    [all, tag, waitingOnly, query],
   )
-  const showPeriod = (kind: PeriodKind, start?: Date) =>
-    update({ by: kind === 'week' ? undefined : kind, at: start ? localDay(start) : undefined })
+  const periodStart = period.start.getTime()
+  const indexRows = useMemo(
+    () => filtered.filter((e) => inPeriod(e, period)),
+    // `period` is a new object every render; its kind and start identify it.
+    [filtered, by, periodStart],
+  )
+  // The recap reads the whole period, whatever filter is on: it is a recap of
+  // the period, and it is kept per period.
+  const periodAll = useMemo(
+    () => all.filter((e) => inPeriod(e, period)),
+    [all, by, periodStart],
+  )
+  const showPeriod = (kind: PeriodKind, start?: Date) => {
+    const now = start && periodOf(kind, today).start.getTime() === periodOf(kind, start).start.getTime()
+    update({ by: kind === 'week' ? undefined : kind, at: start && !now ? localDay(start) : undefined })
+  }
+  const shift = (steps: number) => {
+    const next: Period = shiftPeriod(period, steps)
+    if (next.start > today) return
+    showPeriod(by, next.start)
+  }
+  const swipe = useSwipe((direction) => shift(direction === 'left' ? 1 : -1))
 
   const monthKey = localDay(month).slice(0, 7)
   const inMonth = useMemo(() => all.filter((e) => localDay(e.at).startsWith(monthKey)), [all, monthKey])
@@ -215,21 +241,6 @@ export default function Journal() {
         <WeekStrip open={weekOpen} onToggle={toggleWeek} marked={marked} selected={day} onPick={pickDay} />
       )}
 
-      {view === 'index' && !empty && (
-        <IndexPeriod
-          period={period}
-          current={currentPeriod}
-          onKind={(kind) => showPeriod(kind, at ? period.start : undefined)}
-          onShift={(steps) => {
-            const next = shiftPeriod(period, steps)
-            showPeriod(by, next.start.getTime() === currentPeriod.start.getTime() ? undefined : next.start)
-          }}
-          onToday={() => showPeriod(by)}
-          count={indexRows.length}
-          waiting={indexRows.filter(needsReply).length}
-        />
-      )}
-
       {view !== 'calendar' && view !== 'themes' && ((view === 'feed' && day) || tag || waitingOnly) && (
         <div className={home.chips}>
           <span>Filtered:</span>
@@ -275,20 +286,43 @@ export default function Journal() {
       )}
 
       {view === 'index' && !empty && (
-        <>
-          {indexRows.length === 0 && (
-            <p className={`${home.card} ${home.empty}`}>
-              {tag || waitingOnly || query ? 'No entries match this filter' : 'Nothing spoken'} in this {by}.
-            </p>
+        // Swipe anywhere on the page to turn it; the arrows do the same.
+        <div {...swipe}>
+          <IndexPeriod
+            period={period}
+            current={currentPeriod}
+            onKind={(kind) => showPeriod(kind, at ? period.start : undefined)}
+            onShift={shift}
+            onToday={() => showPeriod(by)}
+            count={indexRows.length}
+            waiting={indexRows.filter(needsReply).length}
+          />
+
+          <PeriodRecap key={`${by}.${localDay(period.start)}`} period={period} entries={periodAll} />
+
+          {by === 'week' ? (
+            <>
+              {indexRows.length === 0 && (
+                <p className={`${home.card} ${home.empty}`}>
+                  {tag || waitingOnly || query ? 'No entries match this filter' : 'Nothing spoken'} in this week.
+                </p>
+              )}
+              <ul className={`${home.list} ${home.listTight}`}>
+                {indexRows.map((entry) => (
+                  <li key={entry.id}>
+                    <IndexRow entry={entry} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <PeriodTiles
+              tiles={by === 'month' ? weeksOfMonth(period) : monthsOfYear(period.start)}
+              entries={filtered}
+              onOpen={(tile) => showPeriod(tile.kind, tile.start)}
+            />
           )}
-          <ul className={`${home.list} ${home.listTight}`}>
-            {indexRows.map((entry) => (
-              <li key={entry.id}>
-                <IndexRow entry={entry} />
-              </li>
-            ))}
-          </ul>
-        </>
+        </div>
       )}
 
       {view === 'calendar' && (

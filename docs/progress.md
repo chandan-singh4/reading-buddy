@@ -109,6 +109,16 @@ Breadth is now allowed.
     arrows stop at the current period. A week starts on Sunday, as in the
     calendar (`WEEK_STARTS_ON` in `journal/filters.ts`). The week strip is
     now in the Feed only.
+  - **Year mode, tiles, swipe and a recap (same day).** Year shows 12
+    month tiles. Month shows week tiles. A tap opens one level down. A
+    week tile counts the whole week, also its days in the next or previous
+    month. A left or right swipe turns the page, the same as the arrows.
+  - **The Recap** is a new module, `recap`, in `api/tutor.ts`. It writes two
+    or three sentences about a period, from the entries only. It runs only
+    when the reader taps "Sum up this week". The answer stays in
+    `localStorage` for each period. It is not synced. A card says when the
+    entries changed after the recap was written. `api/tutor.ts` has no
+    tests, so the prompt is proved only on the phone.
 
 - **The summaries page opens where the reader is (2026-12-27).** Not a
   waypoint. Build green: 2,785 tests across 172 files.
