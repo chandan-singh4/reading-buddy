@@ -93,3 +93,51 @@ export function tagCounts(entries: StoredEntry[]): Array<{ tag: string; count: n
 export function daysWithEntries(entries: StoredEntry[]): Set<string> {
   return new Set(entries.map((entry) => localDay(entry.at)))
 }
+
+/**
+ * The first day of a week, as `Date.getDay()` counts: 0 is Sunday. One number
+ * for the calendar and the Index, so a week means the same thing in both.
+ */
+export const WEEK_STARTS_ON = 0
+
+export type PeriodKind = 'week' | 'month'
+
+/** A stretch of local days: `start` is in it, `end` is the first day after. */
+export interface Period {
+  kind: PeriodKind
+  start: Date
+  end: Date
+}
+
+/** The week or month that holds `at`. */
+export function periodOf(kind: PeriodKind, at: Date): Period {
+  if (kind === 'month') {
+    return {
+      kind,
+      start: new Date(at.getFullYear(), at.getMonth(), 1),
+      end: new Date(at.getFullYear(), at.getMonth() + 1, 1),
+    }
+  }
+  const back = (at.getDay() - WEEK_STARTS_ON + 7) % 7
+  const start = new Date(at.getFullYear(), at.getMonth(), at.getDate() - back)
+  return { kind, start, end: new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7) }
+}
+
+/** The period `steps` weeks or months away from this one. */
+export function shiftPeriod(period: Period, steps: number): Period {
+  const { start } = period
+  const at =
+    period.kind === 'month'
+      ? new Date(start.getFullYear(), start.getMonth() + steps, 1)
+      : new Date(start.getFullYear(), start.getMonth(), start.getDate() + steps * 7)
+  return periodOf(period.kind, at)
+}
+
+export function inPeriod(entry: StoredEntry, period: Period): boolean {
+  const at = new Date(entry.at)
+  return at >= period.start && at < period.end
+}
+
+export function samePeriod(a: Period, b: Period): boolean {
+  return a.kind === b.kind && a.start.getTime() === b.start.getTime()
+}

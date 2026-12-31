@@ -103,7 +103,12 @@ Breadth is now allowed.
   - "Needs reply" means a reading asks questions and no reply exists.
   - Themes shows "Needs reply" and the tags. Tags stay empty until WP-64.
   - "Speak a thought" is a floating pill at the bottom.
-  - Not tried on a phone yet.
+  - **The Index shows one week or one month at a time (same day).** The
+    reader found Feed and Index were the same list. The Feed stays the
+    whole stream. The Index has a Week | Month switch and ‹ › arrows. The
+    arrows stop at the current period. A week starts on Sunday, as in the
+    calendar (`WEEK_STARTS_ON` in `journal/filters.ts`). The week strip is
+    now in the Feed only.
 
 - **The summaries page opens where the reader is (2026-12-27).** Not a
   waypoint. Build green: 2,785 tests across 172 files.

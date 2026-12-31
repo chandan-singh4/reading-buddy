@@ -20,9 +20,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { applyFilter, daysWithEntries, localDay, needsReply, tagCounts } from '../journal/filters.ts'
+import {
+  applyFilter,
+  daysWithEntries,
+  inPeriod,
+  localDay,
+  needsReply,
+  periodOf,
+  shiftPeriod,
+  tagCounts,
+  type PeriodKind,
+} from '../journal/filters.ts'
 import { FeedCard, IndexRow } from '../journal/home/Cards.tsx'
 import { CloseIcon, SearchIcon } from '../journal/home/Icons.tsx'
+import IndexPeriod from '../journal/home/IndexPeriod.tsx'
 import MonthCalendar from '../journal/home/MonthCalendar.tsx'
 import SpeakDock from '../journal/home/SpeakDock.tsx'
 import ThemesGrid from '../journal/home/ThemesGrid.tsx'
@@ -59,6 +70,10 @@ export default function Journal() {
   const day = params.get('day') ?? undefined
   const tag = params.get('tag') ?? undefined
   const waitingOnly = params.get('need') === 'reply'
+  // The Index pages through the stream a week or a month at a time. `at` is
+  // any day inside the page; absent, the page that holds today.
+  const by: PeriodKind = params.get('by') === 'month' ? 'month' : 'week'
+  const at = params.get('at') ?? undefined
 
   const [month, setMonth] = useState(() => (day ? new Date(`${day}T12:00:00`) : new Date()))
 
@@ -107,6 +122,18 @@ export default function Journal() {
     () => applyFilter(all, { day, tag, needsReply: waitingOnly, query }),
     [all, day, tag, waitingOnly, query],
   )
+
+  const today = new Date()
+  const period = periodOf(by, at ? new Date(`${at}T12:00:00`) : today)
+  const currentPeriod = periodOf(by, today)
+  // The day from the week strip belongs to the Feed; the Index has its own page.
+  const indexRows = useMemo(
+    () => applyFilter(all, { tag, needsReply: waitingOnly, query }).filter((e) => inPeriod(e, period)),
+    // `period` is a new object every render; its kind and start identify it.
+    [all, tag, waitingOnly, query, period.kind, period.start.getTime()],
+  )
+  const showPeriod = (kind: PeriodKind, start?: Date) =>
+    update({ by: kind === 'week' ? undefined : kind, at: start ? localDay(start) : undefined })
 
   const monthKey = localDay(month).slice(0, 7)
   const inMonth = useMemo(() => all.filter((e) => localDay(e.at).startsWith(monthKey)), [all, monthKey])
@@ -184,14 +211,29 @@ export default function Journal() {
         )}
       </header>
 
-      {(view === 'feed' || view === 'index') && (
+      {view === 'feed' && (
         <WeekStrip open={weekOpen} onToggle={toggleWeek} marked={marked} selected={day} onPick={pickDay} />
       )}
 
-      {view !== 'calendar' && view !== 'themes' && (day || tag || waitingOnly) && (
+      {view === 'index' && !empty && (
+        <IndexPeriod
+          period={period}
+          current={currentPeriod}
+          onKind={(kind) => showPeriod(kind, at ? period.start : undefined)}
+          onShift={(steps) => {
+            const next = shiftPeriod(period, steps)
+            showPeriod(by, next.start.getTime() === currentPeriod.start.getTime() ? undefined : next.start)
+          }}
+          onToday={() => showPeriod(by)}
+          count={indexRows.length}
+          waiting={indexRows.filter(needsReply).length}
+        />
+      )}
+
+      {view !== 'calendar' && view !== 'themes' && ((view === 'feed' && day) || tag || waitingOnly) && (
         <div className={home.chips}>
           <span>Filtered:</span>
-          {day && (
+          {view === 'feed' && day && (
             <button type="button" className={home.chip} onClick={() => update({ day: undefined })} aria-label="Clear the day">
               {new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
               <CloseIcon />
@@ -232,11 +274,15 @@ export default function Journal() {
         </>
       )}
 
-      {view === 'index' && (
+      {view === 'index' && !empty && (
         <>
-          {nothingMatches && <p className={`${home.card} ${home.empty}`}>No entries match this filter.</p>}
+          {indexRows.length === 0 && (
+            <p className={`${home.card} ${home.empty}`}>
+              {tag || waitingOnly || query ? 'No entries match this filter' : 'Nothing spoken'} in this {by}.
+            </p>
+          )}
           <ul className={`${home.list} ${home.listTight}`}>
-            {shown.map((entry) => (
+            {indexRows.map((entry) => (
               <li key={entry.id}>
                 <IndexRow entry={entry} />
               </li>

@@ -152,17 +152,49 @@ describe('Journal', () => {
     expect(screen.getByRole('link', { name: 'Reading' }).getAttribute('href')).toBe('/')
   })
 
-  it('shows one line per entry in the Index', async () => {
+  it('shows one line per entry in the Index, one week at a time', async () => {
     await entryStore.addEntry({ raw: 'the words under the title', at: dayBefore(0) })
     const [row] = await db.entries.toArray()
     await db.entries.update(row!.id, { title: 'A titled thought' })
+    await entryStore.addEntry({ raw: 'spoken three weeks ago', at: dayBefore(21) })
 
     openJournal()
     fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
 
     const card = await screen.findByRole('link', { name: /A titled thought/ })
     expect(card.textContent).toContain('the words under the title')
-    expect(screen.getByRole('button', { name: 'Index' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('This week')).toBeTruthy()
+    expect(screen.queryByText('spoken three weeks ago')).toBeNull()
+    // Nothing to read in next week.
+    expect(screen.getByRole('button', { name: 'Next week' }).hasAttribute('disabled')).toBe(true)
+
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Previous week' }))
+    expect(screen.getByText('spoken three weeks ago')).toBeTruthy()
+    expect(screen.queryByText('A titled thought')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to this week' }))
+    expect(screen.getByText('A titled thought')).toBeTruthy()
+  })
+
+  it('pages the Index by month', async () => {
+    await entryStore.addEntry({ raw: 'spoken today', at: dayBefore(0) })
+    const lastMonth = new Date()
+    lastMonth.setDate(1)
+    lastMonth.setMonth(lastMonth.getMonth() - 1)
+    lastMonth.setHours(9, 0, 0, 0)
+    await entryStore.addEntry({ raw: 'spoken last month', at: lastMonth })
+
+    openJournal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Index' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Month' }))
+
+    expect(screen.getByText(/^This month/)).toBeTruthy()
+    expect(screen.getByText('spoken today')).toBeTruthy()
+    expect(screen.queryByText('spoken last month')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+    expect(screen.getByText('spoken last month')).toBeTruthy()
+    expect(screen.queryByText('spoken today')).toBeNull()
   })
 
   it('narrows the list as the reader searches, and lets go when search closes', async () => {

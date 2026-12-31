@@ -3,13 +3,11 @@
  * marked. Tapping a day narrows the list under it.
  *
  * Weeks begin on Sunday, as the reference does. A reader who wants Monday can
- * say so; it is one number here.
+ * say so; it is one number, `WEEK_STARTS_ON` in `filters.ts`.
  */
 
-import { localDay } from '../filters.ts'
+import { localDay, WEEK_STARTS_ON } from '../filters.ts'
 import styles from './home.module.css'
-
-const WEEK_STARTS_ON = 0
 
 export default function MonthCalendar({
   month,

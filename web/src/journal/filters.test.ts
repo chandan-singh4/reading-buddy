@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import type { StoredEntry } from '../storage/index.ts'
-import { applyFilter, localDay, needsReply, openQuestions, tagCounts } from './filters.ts'
+import {
+  applyFilter,
+  inPeriod,
+  localDay,
+  needsReply,
+  openQuestions,
+  periodOf,
+  shiftPeriod,
+  tagCounts,
+} from './filters.ts'
 
 function entry(patch: Partial<StoredEntry> = {}): StoredEntry {
   return { id: 'e', at: '2026-12-28T10:00:00', raw: 'a thought', tags: [], ...patch }
@@ -67,5 +76,27 @@ describe('tagCounts', () => {
       { tag: 'A', count: 2 },
       { tag: 'B', count: 1 },
     ])
+  })
+})
+
+describe('periods', () => {
+  it('finds the week that holds a day, starting on Sunday', () => {
+    // 2026-12-31 is a Thursday.
+    const week = periodOf('week', new Date(2026, 11, 31, 15))
+    expect(localDay(week.start)).toBe('2026-12-27')
+    expect(localDay(week.end)).toBe('2027-01-03')
+  })
+
+  it('finds the month, and steps across a year', () => {
+    const month = periodOf('month', new Date(2026, 11, 31))
+    expect(localDay(month.start)).toBe('2026-12-01')
+    expect(localDay(shiftPeriod(month, 1).start)).toBe('2027-01-01')
+    expect(localDay(shiftPeriod(periodOf('week', new Date(2026, 11, 31)), -1).start)).toBe('2026-12-20')
+  })
+
+  it('keeps an entry inside its own period only', () => {
+    const week = periodOf('week', new Date(2026, 11, 31))
+    expect(inPeriod(entry({ at: new Date(2027, 0, 2, 23, 59).toISOString() }), week)).toBe(true)
+    expect(inPeriod(entry({ at: new Date(2027, 0, 3, 0, 0).toISOString() }), week)).toBe(false)
   })
 })
