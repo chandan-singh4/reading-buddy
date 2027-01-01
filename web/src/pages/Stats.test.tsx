@@ -91,7 +91,6 @@ describe('Statistics', () => {
   it('draws the closed week with times, and opens the year', async () => {
     openStats()
     const strip = await screen.findByRole('button', { name: 'Dec 30, 116 minutes' })
-    expect(strip.textContent).toContain('1h')
     expect((screen.getByRole('button', { name: 'Jan 3, still to come' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(strip)
     expect(screen.getByText(/1h 56m · Breath/)).toBeTruthy()

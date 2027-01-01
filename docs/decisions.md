@@ -3883,3 +3883,6 @@ seven faults. Each fix below reverses or narrows an earlier choice.
 - **Every bar on Books & Time can be tapped.** The box under the chart then
   names that month or day, its time, and each book finished in it. A pin
   shows a count when its bucket holds more than one book.
+- **The closed week's squares hold no time.** A phone-width square cannot
+  hold "1h 56m", and a rounded "1h" was wrong. The line under the squares
+  gives the exact time of the chosen day.

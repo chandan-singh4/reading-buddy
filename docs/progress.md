@@ -95,8 +95,8 @@ Breadth is now allowed.
 - **Statistics redesign (shipped 2027-01-01).** Build green: 2,863 tests
   across 181 files.
   - The streak card keeps 🔥 and gains a row of personal bests.
-  - The heatmap shows a year line and M / W / F. The closed week has times
-    in its squares, dashed future days and "Expand year ▾".
+  - The heatmap shows a year line and M / W / F. The closed week has
+    dashed future days (no times in the squares) and "Expand year ▾".
   - The hero line uses exact time. The goal has a pace line. An empty day's
     focus window shows the usual 30-day curve.
   - The Veda card shows study depth, highlights an hour and one summary line.

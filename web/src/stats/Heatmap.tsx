@@ -39,12 +39,6 @@ const LEVEL_CLASS = ['', styles.l1, styles.l2, styles.l3, styles.l4] as const
 /** Monday first, to match the grid's own rows. */
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
-/** `45m`, `1h`, `2h`: the compact time inside a week square. */
-function squareTime(minutes: number): string {
-  if (minutes <= 0) return '—'
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}h` : `${minutes}m`
-}
-
 /** `1h 56m`, or `47m`. */
 function duration(minutes: number): string {
   const h = Math.floor(minutes / 60)
@@ -238,9 +232,10 @@ export default function Heatmap({
                       .filter(Boolean)
                       .join(' ')}
                     aria-hidden="true"
-                  >
-                    {ahead ? '' : squareTime(day.minutes)}
-                  </span>
+                  />
+                  {/* No time inside the square: a phone-width square cannot
+                      hold "1h 56m", and a rounded "1h" was wrong. The line
+                      below gives the exact time of the chosen day. */}
                 </button>
               )
             })}
