@@ -6,21 +6,18 @@ it.
 
 ## Task
 
-**Shipped, not tried on a phone: the Statistics redesign.** Started 2027-01-01. The reader gave a
-prototype and a spec, and approved the plan. Statistics keeps the reader theme,
-like Library (palette option A).
+**Shipped, not tried on a phone: the reader's night light.** Started 2027-01-01. A warm layer on
+the book page that follows the sun. No location access: the sun times come
+from a city for the chosen time zone. Eastern Time (New York) is the default.
 
 ### Files in scope
 
-- `web/src/pages/Stats.tsx` — the Statistics page.
-- `web/src/stats/*.tsx`, `stats.module.css` — its cards and styles.
-- `web/src/stats/gather.ts`, `period.ts`, `goal.ts`, `spread.ts`, `circadian.ts`,
-  `vedaTime.ts`, `genres.ts` — the numbers behind the cards.
-- `web/src/pages/Library.tsx`, `Library.module.css` — the heading and ink to match.
-- `web/src/journal/home/home.module.css` — the Journal heading takes the Library's brown.
-- `web/src/stats/bests.ts`, `WeekdayRhythm.tsx` (new) — bests, year line, rhythm, hours per genre.
-- `web/src/pages/Stats.test.tsx`, `web/src/stats/GenreBars.test.tsx` (new) — tests.
-- `web/src/pages/Entry.test.tsx` — one test made to wait for a redraw.
+- `web/src/reader/nightLight.ts` (new) — sun times, the strength curve, the zones.
+- `web/src/reader/NightLight.tsx` (new) — the switch, the chart and the zone picker.
+- `web/src/reader/readerSettings.ts` — store the switch and the zone.
+- `web/src/reader/TextSettings.tsx`, `TextSettings.module.css` — put the control on the Themes tab.
+- `web/src/pages/Reader.tsx`, `Reader.module.css` — the warm layer over the page.
+- `web/src/reader/nightLight.test.ts`, `NightLight.test.tsx`, `readerSettings.test.ts` — tests.
 
 ## Earlier: WP-66, the journal in the backup (shipped 2026-12-31)
 

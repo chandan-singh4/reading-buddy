@@ -633,6 +633,21 @@
  * No transition. The veil follows a finger, and a finger is already smooth; an
  * eased opacity would lag behind the drag and then coast on past the release.
  */
+/*
+ * The night light. Amber, multiplied into the page: white paper turns warm,
+ * black ink stays black, and a dark theme — already low in blue — barely
+ * changes. Its strength is written by `useNightWarmth` once a minute.
+ */
+.nightLight {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: #ff8a2a;
+  mix-blend-mode: multiply;
+  opacity: var(--reader-night, 0);
+}
+
 .veil {
   position: fixed;
   inset: 0;

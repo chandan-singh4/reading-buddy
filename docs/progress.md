@@ -92,6 +92,13 @@ Breadth is now allowed.
 
 ### Recently done
 
+- **Night light in the reader (shipped 2027-01-01).** Build green: 2,873
+  tests across 183 files.
+  - Aa → Themes → "Night light" switch. ⓘ opens a noon-to-noon chart, with
+    tonight's sunset and sunrise, and a time zone picker.
+  - The sun times come from a city for the time zone. No location is used.
+  - **Not tried on a phone.**
+
 - **Statistics redesign (shipped 2027-01-01).** Build green: 2,863 tests
   across 181 files.
   - The streak card keeps 🔥 and gains a row of personal bests.

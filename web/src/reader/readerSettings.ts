@@ -13,6 +13,7 @@
  */
 
 import { clampDim } from './paperDim'
+import { DEFAULT_NIGHT_ZONE, NIGHT_ZONES } from './nightLight.ts'
 
 export type Theme =
   | 'auto'
@@ -109,6 +110,10 @@ export interface ReaderSettings {
    * device offers", which is the right answer for a reader who has not chosen.
    */
   aloudVoice?: string
+  /** The warm layer that follows the sun — see `nightLight.ts`. */
+  nightLight: boolean
+  /** The time zone the sun is worked out for. An IANA id from `NIGHT_ZONES`. */
+  nightZone: string
 }
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
@@ -131,6 +136,9 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   dim: 0,
   /* The voice's own pace. Every engine is already tuned to be listenable at 1. */
   aloudRate: 1,
+  nightLight: false,
+  // Eastern Time, the reader's own zone, until they pick another.
+  nightZone: DEFAULT_NIGHT_ZONE,
 }
 
 export const TEXT_STEPS = ['0.875rem', '1rem', '1.125rem', '1.3125rem', '1.5rem'] as const
@@ -248,6 +256,11 @@ export function readReaderSettings(): ReaderSettings {
           ? Math.min(3, Math.max(0.5, parsed.aloudRate))
           : DEFAULT_SETTINGS.aloudRate,
       ...(typeof parsed.aloudVoice === 'string' ? { aloudVoice: parsed.aloudVoice } : {}),
+      nightLight: parsed.nightLight === true,
+      nightZone:
+        typeof parsed.nightZone === 'string' && NIGHT_ZONES.some((z) => z.id === parsed.nightZone)
+          ? parsed.nightZone
+          : DEFAULT_NIGHT_ZONE,
     }
   } catch {
     return DEFAULT_SETTINGS

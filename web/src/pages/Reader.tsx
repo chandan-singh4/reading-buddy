@@ -116,6 +116,7 @@ import {
   type HighlightLike,
   type Utterance,
 } from '../reader/index.ts'
+import { useNightWarmth } from '../reader/NightLight.tsx'
 import { refreshInBackground } from '../tutor/refresh.ts'
 import { catchUpOnOpen } from '../app/bookCatchUp.ts'
 import { knownBook, noteReading } from '../app/shelvesAhead.ts'
@@ -551,6 +552,8 @@ export default function Reader() {
 
   /** Theme, font, text size, line spacing, margins — the Aa tab's settings. */
   const [settings, setSettings] = useState<ReaderSettings>(readReaderSettings)
+  // The night light follows the clock while the book is open (`reader/NightLight.tsx`).
+  useNightWarmth(settings)
 
   const changeSettings = useCallback((patch: Partial<ReaderSettings>) => {
     setSettings((current) => ({ ...current, ...patch }))
@@ -4837,6 +4840,9 @@ export default function Reader() {
             makes a containing block, and everything on this screen that is
             `position: fixed` is fixed to the screen on purpose.
           */}
+          {/* The night light: a warm layer, under the dim veil so a dimmed
+              page stays dim, following the sun (`reader/nightLight.ts`). */}
+          <div className={styles.nightLight} aria-hidden="true" />
           <div className={styles.veil} aria-hidden="true" />
 
           {/*

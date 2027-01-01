@@ -24,6 +24,12 @@ describe('readReaderSettings', () => {
     expect(readReaderSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
+  it('falls back to Eastern Time for a zone it does not know', () => {
+    localStorage.setItem('reading-buddy:reader-settings', JSON.stringify({ nightLight: true, nightZone: 'Mars/Olympus' }))
+    expect(readReaderSettings().nightZone).toBe('America/New_York')
+    expect(readReaderSettings().nightLight).toBe(true)
+  })
+
   it('round-trips a saved value', () => {
     const settings: ReaderSettings = {
       theme: 'sepia',
@@ -34,6 +40,8 @@ describe('readReaderSettings', () => {
       dim: 0.4,
       aloudRate: 1.5,
       aloudVoice: 'Daniel',
+      nightLight: true,
+      nightZone: 'Asia/Tokyo',
     }
     writeReaderSettings(settings)
     expect(readReaderSettings()).toEqual(settings)

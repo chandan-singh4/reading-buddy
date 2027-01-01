@@ -49,6 +49,7 @@ import {
   resolveHighlighter,
   type HighlighterChoice,
 } from './highlightStyle.ts'
+import NightLightControl from './NightLight.tsx'
 import styles from './TextSettings.module.css'
 
 /** Which group of settings is showing. */
@@ -328,6 +329,11 @@ export function TextSettings({
               </div>
             </div>
           )}
+
+          {/* The night light: how warm the page is, following the sun. On this
+              tab for the same reason as the highlighter — it is about how the
+              page looks. */}
+          <NightLightControl settings={settings} onSettingsChange={onSettingsChange} />
 
           {/*
             The reading voice.

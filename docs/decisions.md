@@ -3886,3 +3886,17 @@ seven faults. Each fix below reverses or narrows an earlier choice.
 - **The closed week's squares hold no time.** A phone-width square cannot
   hold "1h 56m", and a rounded "1h" was wrong. The line under the squares
   gives the exact time of the chosen day.
+
+## The reader's night light (2027-01-01)
+
+- **A warm layer on the book page follows the sun.** It starts 30 minutes
+  before sunset, is full 60 minutes after, and clears the same way at
+  sunrise. It sits under the dim veil, so a dimmed page stays dim.
+- **No location access.** The reader asked for this. The sun times come from
+  one city for the chosen time zone. Eastern Time (New York) is the default.
+  The Themes tab lists 15 time zones.
+- **An amber layer, multiplied into the page.** White paper turns warm, ink
+  stays black, and a dark theme changes little. The app cannot tint the whole
+  phone, only its own page.
+- **Our own design, not Google Books' design.** The idea is the same: a switch,
+  an ⓘ chart of the day, and one short text.
