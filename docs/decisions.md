@@ -3863,9 +3863,10 @@ seven faults. Each fix below reverses or narrows an earlier choice.
 - **Statistics keeps the reader theme, like Library.** The reader chose this
   (option A). It does not take the journal's three palettes. Then the two
   reading screens always match.
-- **Figures are sans, with lining, fixed-width digits.** EB Garamond and
-  Playfair draw old-style digits, and "0m" read as "om". Headings and book
-  titles keep the serif.
+- **Figures keep the serif faces, with lining, fixed-width digits.** The
+  first build set them in sans, and the reader preferred the old serif. So
+  EB Garamond and Playfair came back, with lining digits only: their
+  old-style zero sat at x-height, and "0m" read as "om".
 - **Library, Statistics and Journal titles share the warm brown accent.**
   The Journal keeps its own serif (Literata), as settled for the journal.
 - **The hero line states exact time, not a percentage.** A day with nothing

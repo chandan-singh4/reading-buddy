@@ -102,7 +102,8 @@ Breadth is now allowed.
   - The Veda card shows study depth, highlights an hour and one summary line.
   - Books & Time has bars and green book pins. There is a new weekday rhythm
     card, and Genres has "By books | By hours".
-  - All figures are sans. The titles share the brown accent.
+  - The old serif fonts stay, at the reader's choice. Digits are lining, so
+    "0m" no longer reads as "om". The titles share the brown accent.
   - **Not tried on a phone.**
 
 - **WP-64 — tags and notebooks (shipped 2027-01-01).** Build green: 2,848
