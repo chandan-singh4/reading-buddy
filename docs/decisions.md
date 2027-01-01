@@ -3839,3 +3839,21 @@ seven faults. Each fix below reverses or narrows an earlier choice.
   browser's locale.
 - **The Recap is not synced.** It stays in `localStorage` for each period.
   A model can write it again.
+
+## Tags and notebooks (WP-64, 2027-01-01)
+
+- **A model's tags are proposals until the reader keeps them.** They are in
+  `StoredEntry.proposedTags`, apart from `tags`. A notebook reads `tags`
+  only, so it never fills with guesses nobody agreed to.
+- **Tags are proposed after every shape: Tidy, Shape and Unpack.** The
+  reader chose this. The screen asks after the shape is saved, so the shape
+  never waits. A failure is silent, and "Suggest tags" does the same on
+  demand.
+- **The tagger gets the tags the reader already uses.** It reuses them where
+  they fit, and a match in another case takes the reader's spelling. A
+  notebook is only as steady as the spelling of its tags.
+- **A notebook is a name and a list of tags.** It holds an entry that wears
+  any of them. It is a filter over the one stream, as settled on 2026-10-18.
+  The `notebooks` table syncs with the backup.
+- **The view is called Notebooks.** The reader chose the name. An old saved
+  address with `view=themes` still opens it.

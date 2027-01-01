@@ -21,6 +21,7 @@ import {
   type EntryShaped,
   type ReadingBuddyDB,
   type StoredEntry,
+  type StoredNotebook,
 } from './db.ts'
 
 /** Everything an entry needs that isn't invented in here. */
@@ -238,6 +239,49 @@ export function createEntryStore(database: ReadingBuddyDB = defaultDb) {
       await database.entries.update(id, { shaped: undefined, title: undefined })
     },
 
+    /** Every tag the reader has kept, once each, A to Z. */
+    async allTags(): Promise<string[]> {
+      const keys = await database.entries.orderBy('tags').uniqueKeys()
+      return unique(keys.map(String)).sort((a, b) => a.localeCompare(b))
+    },
+
+    /** The reader's own tags, as they left them (WP-64). */
+    async setTags(id: string, tags: string[]): Promise<void> {
+      await database.entries.update(id, { tags: unique(tags) })
+    },
+
+    /**
+     * A model's proposals. Only the ones the entry does not already wear are
+     * kept, and they replace any earlier proposals: a new shape is a new
+     * reading of the words, and the old guesses were about the old one.
+     */
+    async proposeTags(id: string, proposals: string[]): Promise<string[]> {
+      const row = await database.entries.get(id)
+      if (!row) return []
+      const worn = new Set(row.tags.map(fold))
+      const fresh = unique(proposals).filter((tag) => !worn.has(fold(tag)))
+      await database.entries.update(id, { proposedTags: fresh.length > 0 ? fresh : undefined })
+      return fresh
+    },
+
+    /** Keep one proposal: it moves into the reader's tags. */
+    async keepTag(id: string, tag: string): Promise<void> {
+      const row = await database.entries.get(id)
+      if (!row) return
+      const left = (row.proposedTags ?? []).filter((t) => fold(t) !== fold(tag))
+      await database.entries.update(id, {
+        tags: unique([...row.tags, tag]),
+        proposedTags: left.length > 0 ? left : undefined,
+      })
+    },
+
+    async dismissTag(id: string, tag: string): Promise<void> {
+      const row = await database.entries.get(id)
+      if (!row) return
+      const left = (row.proposedTags ?? []).filter((t) => fold(t) !== fold(tag))
+      await database.entries.update(id, { proposedTags: left.length > 0 ? left : undefined })
+    },
+
     async deleteEntry(id: string): Promise<void> {
       await database.entries.delete(id)
     },
@@ -246,3 +290,48 @@ export function createEntryStore(database: ReadingBuddyDB = defaultDb) {
 
 /** The app-wide entry store. */
 export const entryStore = createEntryStore()
+
+/** Tags compare without case: "family" and "Family" are one tag. */
+function fold(tag: string): string {
+  return tag.trim().toLowerCase()
+}
+
+/** Trimmed, empty ones dropped, and the first spelling of each tag kept. */
+function unique(tags: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of tags) {
+    const tag = raw.trim().replace(/\s+/gu, ' ')
+    if (!tag || seen.has(fold(tag))) continue
+    seen.add(fold(tag))
+    out.push(tag)
+  }
+  return out
+}
+
+/** Saved filters over the journal, drawn as notebooks (WP-64). */
+export function createNotebookStore(database: ReadingBuddyDB = defaultDb) {
+  return {
+    async listNotebooks(): Promise<StoredNotebook[]> {
+      return (await database.notebooks.toArray()).sort((a, b) => a.name.localeCompare(b.name))
+    },
+
+    async saveNotebook(notebook: { id?: string; name: string; tags: string[] }): Promise<StoredNotebook> {
+      const before = notebook.id ? await database.notebooks.get(notebook.id) : undefined
+      const row: StoredNotebook = {
+        id: notebook.id ?? crypto.randomUUID(),
+        name: notebook.name.trim() || 'Untitled notebook',
+        tags: unique(notebook.tags),
+        createdAt: before?.createdAt ?? new Date().toISOString(),
+      }
+      await database.notebooks.put(row)
+      return row
+    },
+
+    async deleteNotebook(id: string): Promise<void> {
+      await database.notebooks.delete(id)
+    },
+  }
+}
+
+export const notebookStore = createNotebookStore()

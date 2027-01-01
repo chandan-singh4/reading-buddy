@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, type EntryShaped } from '../storage/db.ts'
 import { shapeEntry } from '../journal/shape.ts'
 import { askCounsel } from '../journal/counsel.ts'
+import { askTags } from '../journal/tags.ts'
 import { entryStore } from '../storage/index.ts'
 import Entry from './Entry.tsx'
 
@@ -30,7 +31,14 @@ vi.mock('../journal/counsel.ts', async () => {
   return { ...real, askCounsel: vi.fn() }
 })
 
+// WP-64: every shape asks for tags. No test here may reach a model.
+vi.mock('../journal/tags.ts', async () => {
+  const real = await vi.importActual<typeof import('../journal/tags.ts')>('../journal/tags.ts')
+  return { ...real, askTags: vi.fn(async () => []) }
+})
+
 const asked = vi.mocked(shapeEntry)
+const tagged = vi.mocked(askTags)
 const counselled = vi.mocked(askCounsel)
 
 afterEach(cleanup)
@@ -677,5 +685,43 @@ describe('Entry', () => {
     })
     expect((await db.entries.get(entry.id))?.raw).toBe('a thought to shape')
     expect(screen.getByText('a thought to shape')).toBeTruthy()
+  })
+
+  // WP-64.
+  describe('tags', () => {
+    it('proposes tags after a shape, and keeps one only when the reader taps it', async () => {
+      await entryStore.addEntry({ raw: 'an older entry' }).then((e) => entryStore.setTags(e.id, ['Family']))
+      const entry = await entryStore.addEntry({ raw: 'um i called home today' })
+      asked.mockResolvedValue({ text: 'I called home today.', model: 'a-free-model' })
+      tagged.mockResolvedValueOnce(['Family', 'Phone calls'])
+
+      openEntry(entry.id)
+      fireEvent.click(await screen.findByRole('button', { name: 'Give it a shape' }))
+      fireEvent.click(screen.getByRole('button', { name: /Tidy/ }))
+
+      const keep = await screen.findByRole('button', { name: 'Keep the suggested tag Family' })
+      // The model was told the tags already in use.
+      expect(tagged).toHaveBeenCalledWith('I called home today.', ['Family'])
+      expect((await db.entries.get(entry.id))?.tags).toEqual([])
+
+      fireEvent.click(keep)
+      await waitFor(async () => expect((await db.entries.get(entry.id))?.tags).toEqual(['Family']))
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss the suggested tag Phone calls' }))
+      await waitFor(async () => expect((await db.entries.get(entry.id))?.proposedTags).toBeUndefined())
+      expect(screen.getByRole('button', { name: 'Remove the tag Family' })).toBeTruthy()
+    })
+
+    it('adds a tag by hand, and removes it', async () => {
+      const entry = await entryStore.addEntry({ raw: 'a dream about the sea' })
+
+      openEntry(entry.id)
+      fireEvent.click(await screen.findByRole('button', { name: '+ Add tag' }))
+      fireEvent.change(screen.getByRole('combobox', { name: 'New tag' }), { target: { value: 'Dreams' } })
+      fireEvent.submit(screen.getByRole('combobox', { name: 'New tag' }))
+
+      await waitFor(async () => expect((await db.entries.get(entry.id))?.tags).toEqual(['Dreams']))
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove the tag Dreams' }))
+      await waitFor(async () => expect((await db.entries.get(entry.id))?.tags).toEqual([]))
+    })
   })
 })

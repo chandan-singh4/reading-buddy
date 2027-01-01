@@ -70,6 +70,7 @@ import {
 import { questionsIn } from '../journal/questions.ts'
 import SpeakSheet from '../journal/SpeakSheet.tsx'
 import { useJournalSurface } from '../journal/surface.ts'
+import EntryTags, { proposeFor } from '../journal/EntryTags.tsx'
 import {
   shapeEntry,
   SHAPE_BLURB,
@@ -95,6 +96,7 @@ export default function Entry() {
   const [failure, setFailure] = useState('')
   /** The level being asked for right now, or null when nothing is in flight. */
   const [working, setWorking] = useState<ShapeLevel | null>(null)
+  const [proposing, setProposing] = useState(false)
   /** The three levels are a drawer once a shape exists, and open before that. */
   const [choosing, setChoosing] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -214,6 +216,16 @@ export default function Entry() {
       if (saved) {
         setEntry(saved)
         setSide('shaped')
+        // WP-64: every shape brings tag proposals, asked after the shape is
+        // saved so the shape never waits on them. A failure here is silent —
+        // the reader asked for a shape, and got one; "Suggest tags" remains.
+        setProposing(true)
+        void proposeFor(saved)
+          .then((row) => {
+            if (row) setEntry((current) => (current?.id === row.id ? row : current))
+          })
+          .catch(() => {})
+          .finally(() => setProposing(false))
       }
       setChoosing(false)
       return true
@@ -409,6 +421,7 @@ export default function Entry() {
         <p className={entryStyles.when}>
           <time dateTime={entry.at}>{spoken(entry.at)}</time>
         </p>
+        {!editing && <EntryTags entry={entry} onChange={setEntry} proposing={proposing} />}
       </header>
 
       {/*

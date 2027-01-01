@@ -8,12 +8,12 @@
 // here, because those are what the design promised.
 import 'fake-indexeddb/auto'
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { db } from '../storage/db.ts'
-import { entryStore } from '../storage/index.ts'
+import { entryStore, notebookStore } from '../storage/index.ts'
 import { askJournal } from '../journal/relay.ts'
 import Journal from './Journal.tsx'
 
@@ -27,6 +27,7 @@ afterEach(cleanup)
 
 beforeEach(async () => {
   await db.entries.clear()
+  await db.notebooks.clear()
   localStorage.clear()
   vi.mocked(askJournal).mockReset()
 })
@@ -286,6 +287,51 @@ describe('Journal', () => {
     expect(screen.getByRole('button', { name: 'Feed' }).getAttribute('aria-pressed')).toBe('true')
   })
 
+  // WP-64.
+  it('makes a notebook from tags, and opens the entries that wear any of them', async () => {
+    const a = await entryStore.addEntry({ raw: 'about the market today' })
+    await entryStore.setTags(a.id, ['Trading'])
+    const b = await entryStore.addEntry({ raw: 'about the budget' })
+    await entryStore.setTags(b.id, ['Finance'])
+    await entryStore.addEntry({ raw: 'about a dream' })
+
+    openJournal()
+    await screen.findByText('about a dream')
+    fireEvent.click(screen.getByRole('button', { name: 'Notebooks' }))
+    fireEvent.click(screen.getByRole('button', { name: /New notebook/ }))
+
+    const sheet = screen.getByRole('dialog', { name: 'New notebook' })
+    fireEvent.change(within(sheet).getByRole('textbox'), { target: { value: 'Money' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Trading' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Finance' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }))
+
+    const tile = await screen.findByRole('button', { name: /^2 entries\s*Money/ })
+    expect(tile.textContent).toContain('2 entries')
+    fireEvent.click(tile)
+
+    expect(screen.getByRole('button', { name: 'Feed' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('about the market today')).toBeTruthy()
+    expect(screen.getByText('about the budget')).toBeTruthy()
+    expect(screen.queryByText('about a dream')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close the notebook Money' }))
+    expect(screen.getByText('about a dream')).toBeTruthy()
+  })
+
+  it('keeps a tag filter as a notebook', async () => {
+    const a = await entryStore.addEntry({ raw: 'a dream about the sea' })
+    await entryStore.setTags(a.id, ['Dreams'])
+
+    openJournal()
+    await screen.findByText('a dream about the sea')
+    fireEvent.click(screen.getByRole('button', { name: 'Notebooks' }))
+    fireEvent.click(screen.getByRole('button', { name: /^1 entry\s*Dreams/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save as notebook' }))
+
+    expect(await screen.findByRole('button', { name: 'Close the notebook Dreams' })).toBeTruthy()
+    expect((await notebookStore.listNotebooks()).map((n) => n.name)).toEqual(['Dreams'])
+  })
+
   it('narrows the list as the reader searches, and lets go when search closes', async () => {
     await entryStore.addEntry({ raw: 'about the mountain' })
     await entryStore.addEntry({ raw: 'about the sea' })
@@ -320,7 +366,7 @@ describe('Journal', () => {
     expect(screen.getByText('spoken today')).toBeTruthy()
   })
 
-  it('opens the entries waiting on an answer from the Themes view', async () => {
+  it('opens the entries waiting on an answer from the Notebooks view', async () => {
     const waiting = await entryStore.addEntry({ raw: 'a thought the reading asked about' })
     await db.entries.update(waiting.id, {
       counsel: {
@@ -336,7 +382,7 @@ describe('Journal', () => {
     // The feed card says a question is waiting.
     expect(screen.getByRole('link', { name: /asked about/ }).textContent).toContain('1 open question')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Themes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Notebooks' }))
     fireEvent.click(screen.getByRole('button', { name: /Needs reply/ }))
 
     expect(screen.getByRole('button', { name: 'Feed' }).getAttribute('aria-pressed')).toBe('true')

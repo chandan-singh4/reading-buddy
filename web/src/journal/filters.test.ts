@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { StoredEntry } from '../storage/index.ts'
 import {
   applyFilter,
+  inNotebook,
   inPeriod,
   monthsOfYear,
   weeksOfMonth,
@@ -120,5 +121,14 @@ describe('tiles', () => {
     expect(months).toHaveLength(12)
     expect(localDay(months[11]!.start)).toBe('2026-12-01')
     expect(localDay(shiftPeriod(periodOf('year', new Date(2026, 5, 1)), -1).start)).toBe('2025-01-01')
+  })
+})
+
+describe('notebooks', () => {
+  it('holds an entry that wears any of its tags, in any case', () => {
+    const e = entry({ tags: ['Trading'] })
+    expect(inNotebook(e, ['Finance', 'trading'])).toBe(true)
+    expect(inNotebook(e, ['Dreams'])).toBe(false)
+    expect(applyFilter([e, entry({ id: 'x' })], { anyTags: ['Trading'] })).toHaveLength(1)
   })
 })

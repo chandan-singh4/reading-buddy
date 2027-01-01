@@ -3,10 +3,10 @@
  * (WP-61), in the "Elevated Paper" design of 2026-12-31.
  *
  * One stream, seen four ways: Feed (paper cards), Index (one line each),
- * Calendar (a month) and Themes (groups). Not notebooks: `decisions.md`
- * settled that a notebook is a saved filter over this one list, and every view
- * here is exactly that — `journal/filters.ts` narrows the same rows for all
- * four.
+ * Calendar (a month) and Notebooks (saved filters and tags, WP-64).
+ * `decisions.md` settled that a notebook is a saved filter over this one
+ * list, not a store of its own, and every view here is exactly that —
+ * `journal/filters.ts` narrows the same rows for all four.
  *
  * The view, the day and the group live in the URL, not in state, so Back from
  * an entry lands where the reader left rather than on a reset Feed. Written
@@ -42,20 +42,21 @@ import PeriodTiles from '../journal/home/PeriodTiles.tsx'
 import { useSwipe } from '../journal/home/useSwipe.ts'
 import MonthCalendar from '../journal/home/MonthCalendar.tsx'
 import SpeakDock from '../journal/home/SpeakDock.tsx'
-import ThemesGrid from '../journal/home/ThemesGrid.tsx'
+import NotebookEditor, { type NotebookDraft } from '../journal/home/NotebookEditor.tsx'
+import NotebooksGrid from '../journal/home/NotebooksGrid.tsx'
 import TopBar from '../journal/home/TopBar.tsx'
 import WeekStrip from '../journal/home/WeekStrip.tsx'
 import home from '../journal/home/home.module.css'
 import SpeakSheet from '../journal/SpeakSheet.tsx'
 import { SURFACE_LABELS, useJournalSurface } from '../journal/surface.ts'
-import { entryStore, type StoredEntry } from '../storage/index.ts'
+import { entryStore, notebookStore, type StoredEntry, type StoredNotebook } from '../storage/index.ts'
 import journal from './Journal.module.css'
 
 const VIEWS = [
   { id: 'feed', label: 'Feed' },
   { id: 'index', label: 'Index' },
   { id: 'calendar', label: 'Calendar' },
-  { id: 'themes', label: 'Themes' },
+  { id: 'notebooks', label: 'Notebooks' },
 ] as const
 type View = (typeof VIEWS)[number]['id']
 
@@ -101,10 +102,17 @@ export default function Journal() {
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
 
-  const view: View = VIEWS.some((v) => v.id === params.get('view')) ? (params.get('view') as View) : 'feed'
+  // `themes` is what the Notebooks view was called before WP-64; a saved page
+  // from then still opens it.
+  const viewParam = params.get('view') === 'themes' ? 'notebooks' : params.get('view')
+  const view: View = VIEWS.some((v) => v.id === viewParam) ? (viewParam as View) : 'feed'
   const day = params.get('day') ?? undefined
   const tag = params.get('tag') ?? undefined
   const waitingOnly = params.get('need') === 'reply'
+  const [notebooks, setNotebooks] = useState<StoredNotebook[]>([])
+  const [editing, setEditing] = useState<StoredNotebook | 'new' | null>(null)
+  // A notebook that was deleted since the address was saved filters nothing.
+  const notebook = notebooks.find((n) => n.id === params.get('nb'))
   // The Index pages through the stream a week, a month or a year at a time.
   // `at` is any day inside the page; absent, the page that holds today.
   const byParam = params.get('by')
@@ -117,6 +125,9 @@ export default function Journal() {
     let cancelled = false
     void entryStore.listEntries().then((rows) => {
       if (!cancelled) setEntries(rows)
+    })
+    void notebookStore.listNotebooks().then((rows) => {
+      if (!cancelled) setNotebooks(rows)
     })
     return () => {
       cancelled = true
@@ -155,8 +166,8 @@ export default function Journal() {
   const all = useMemo(() => entries ?? [], [entries])
   const marked = useMemo(() => daysWithEntries(all), [all])
   const shown = useMemo(
-    () => applyFilter(all, { day, tag, needsReply: waitingOnly, query }),
-    [all, day, tag, waitingOnly, query],
+    () => applyFilter(all, { day, tag, anyTags: notebook?.tags, needsReply: waitingOnly, query }),
+    [all, day, tag, notebook, waitingOnly, query],
   )
 
   const today = new Date()
@@ -164,8 +175,8 @@ export default function Journal() {
   const currentPeriod = periodOf(by, today)
   // The day from the week strip belongs to the Feed; the Index has its own page.
   const filtered = useMemo(
-    () => applyFilter(all, { tag, needsReply: waitingOnly, query }),
-    [all, tag, waitingOnly, query],
+    () => applyFilter(all, { tag, anyTags: notebook?.tags, needsReply: waitingOnly, query }),
+    [all, tag, notebook, waitingOnly, query],
   )
   const periodStart = period.start.getTime()
   const indexRows = useMemo(
@@ -194,11 +205,31 @@ export default function Journal() {
   const inMonth = useMemo(() => all.filter((e) => localDay(e.at).startsWith(monthKey)), [all, monthKey])
   const calendarRows = day ? shown : shown.filter((e) => localDay(e.at).startsWith(monthKey))
 
-  const onCycle = () => {
-    const next = cycleSurface()
-    setToast(`Palette: ${SURFACE_LABELS[next]}`)
+  const knownTags = useMemo(() => tagCounts(all).map(({ tag: t }) => t), [all])
+
+  const say = (words: string) => {
+    setToast(words)
     window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(null), 2000)
+  }
+
+  const saveNotebook = async (draft: NotebookDraft) => {
+    const saved = await notebookStore.saveNotebook(draft)
+    setNotebooks(await notebookStore.listNotebooks())
+    setEditing(null)
+    return saved
+  }
+
+  /** A tag filter, kept as a notebook of that one tag, and opened as one. */
+  const keepAsNotebook = async (t: string) => {
+    const saved = await saveNotebook({ name: t, tags: [t] })
+    update({ tag: undefined, nb: saved.id })
+    say(`Notebook saved: ${saved.name}`)
+  }
+
+  const onCycle = () => {
+    const next = cycleSurface()
+    say(`Palette: ${SURFACE_LABELS[next]}`)
   }
 
   const closeSearch = () => {
@@ -270,7 +301,7 @@ export default function Journal() {
         <WeekStrip open={weekOpen} onToggle={toggleWeek} marked={marked} selected={day} onPick={pickDay} />
       )}
 
-      {view !== 'calendar' && view !== 'themes' && ((view === 'feed' && day) || tag || waitingOnly) && (
+      {view !== 'calendar' && view !== 'notebooks' && ((view === 'feed' && day) || tag || notebook || waitingOnly) && (
         <div className={home.chips}>
           <span>Filtered:</span>
           {view === 'feed' && day && (
@@ -279,10 +310,21 @@ export default function Journal() {
               <CloseIcon />
             </button>
           )}
+          {notebook && (
+            <button type="button" className={home.chip} onClick={() => update({ nb: undefined })} aria-label={`Close the notebook ${notebook.name}`}>
+              {notebook.name}
+              <CloseIcon />
+            </button>
+          )}
           {tag && (
             <button type="button" className={home.chip} onClick={() => update({ tag: undefined })} aria-label={`Clear the tag ${tag}`}>
               {tag}
               <CloseIcon />
+            </button>
+          )}
+          {tag && !notebook && !notebooks.some((n) => n.tags.length === 1 && n.tags[0] === tag) && (
+            <button type="button" className={home.link} onClick={() => void keepAsNotebook(tag)}>
+              Save as notebook
             </button>
           )}
           {waitingOnly && (
@@ -382,12 +424,39 @@ export default function Journal() {
         </>
       )}
 
-      {view === 'themes' && !empty && (
-        <ThemesGrid
+      {view === 'notebooks' && (
+        <NotebooksGrid
+          notebooks={notebooks}
+          counts={new Map(notebooks.map((n) => [n.id, applyFilter(all, { anyTags: n.tags }).length]))}
           waiting={all.filter(needsReply).length}
           tags={tagCounts(all)}
-          onNeedsReply={() => update({ view: 'feed', need: 'reply', tag: undefined, day: undefined })}
-          onTag={(t) => update({ view: 'feed', tag: t, need: undefined, day: undefined })}
+          onNotebook={(n) => update({ view: 'feed', nb: n.id, tag: undefined, need: undefined, day: undefined })}
+          onEdit={(n) => setEditing(n)}
+          onNew={() => setEditing('new')}
+          onNeedsReply={() => update({ view: 'feed', need: 'reply', tag: undefined, nb: undefined, day: undefined })}
+          onTag={(t) => update({ view: 'feed', tag: t, need: undefined, nb: undefined, day: undefined })}
+        />
+      )}
+
+      {editing && (
+        <NotebookEditor
+          notebook={editing === 'new' ? undefined : editing}
+          known={knownTags}
+          onClose={() => setEditing(null)}
+          onSave={(draft) => void saveNotebook(draft).then((saved) => say(`Notebook saved: ${saved.name}`))}
+          onDelete={
+            editing === 'new'
+              ? undefined
+              : () => {
+                  const gone = editing
+                  void notebookStore.deleteNotebook(gone.id).then(async () => {
+                    setNotebooks(await notebookStore.listNotebooks())
+                    setEditing(null)
+                    if (params.get('nb') === gone.id) update({ nb: undefined })
+                    say('Notebook deleted. Its entries are still in the journal.')
+                  })
+                }
+          }
         />
       )}
 

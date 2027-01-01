@@ -92,6 +92,17 @@ Breadth is now allowed.
 
 ### Recently done
 
+- **WP-64 — tags and notebooks (shipped 2027-01-01).** Build green: 2,848
+  tests across 178 files.
+  - After every shape, a new `tags` module proposes up to 3 tags. They show
+    as dashed chips on the entry. A tap keeps one. "+ Add tag" and
+    "Suggest tags" are beside them.
+  - The Themes view is now **Notebooks**. A notebook is a name and some
+    tags. "+ New notebook" and "Edit" open a sheet. "Save as notebook"
+    turns a tag filter into one.
+  - `notebooks` is a new Dexie table (v21) and a synced table.
+  - **Not tried on a phone.** The tag prompt is proved only there.
+
 - **WP-66 — the journal in the backup (shipped 2026-12-31).** Build green:
   2,835 tests across 177 files.
   - `entries` is in `SYNCED_TABLES`. Replies go with their entry.

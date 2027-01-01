@@ -64,6 +64,8 @@ export interface JournalFilter {
   /** A `localDay`. */
   day?: string
   tag?: string
+  /** A notebook: an entry with any of these tags (WP-64). */
+  anyTags?: readonly string[]
   needsReply?: boolean
   query?: string
 }
@@ -73,9 +75,16 @@ export function applyFilter(entries: StoredEntry[], filter: JournalFilter): Stor
     (entry) =>
       (!filter.day || localDay(entry.at) === filter.day) &&
       (!filter.tag || entry.tags.includes(filter.tag)) &&
+      (!filter.anyTags || inNotebook(entry, filter.anyTags)) &&
       (!filter.needsReply || needsReply(entry)) &&
       matchesQuery(entry, filter.query ?? ''),
   )
+}
+
+/** Whether an entry wears any of a notebook's tags, ignoring case. */
+export function inNotebook(entry: StoredEntry, tags: readonly string[]): boolean {
+  const wanted = new Set(tags.map((tag) => tag.toLowerCase()))
+  return entry.tags.some((tag) => wanted.has(tag.toLowerCase()))
 }
 
 /** Each tag in use and how many entries carry it, most used first. */

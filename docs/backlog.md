@@ -492,8 +492,8 @@
   of the question. `raw` never moves, the shape stays current, and the reading
   does not go stale. Each question is a button, "Say more" is the free door,
   and a second read button sends the whole conversation.
-- [ ] **WP-64 Tags and saved filters** — one stream, tags from the model,
-  filters that read like notebooks · *after 62*
+- [x] **WP-64 Tags and saved filters** — one stream, tags from the model,
+  filters that read like notebooks · *after 62* — shipped 2027-01-01.
 - [x] **WP-65 The split front door** — inhale and exhale, the lip, the bridge on
   the seam · *shipped 2026-10-19*
 - [x] **WP-66 The journal in the backup** — Supabase rows and the Drive export ·

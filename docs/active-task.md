@@ -6,22 +6,22 @@ it.
 
 ## Task
 
-**Shipped, not tried on a phone: WP-66, the journal in the backup.**
-2026-12-31. The reader approved the plan, with the model's reading in the
-Obsidian notes.
-
-**Next for the reader:** open Settings → Backup on the phone. "Backed up
-… ago" proves the backup. An error there names the cause.
+**Shipped, not tried on a phone: WP-64, tags and saved filters.** 2027-01-01. The reader
+approved the plan: the view is called **Notebooks**, and tags are proposed
+by themselves after every shape: Tidy, Shape and Unpack.
 
 ### Files in scope
 
-- `web/src/storage/sync/sync.ts`, `sync.test.ts` — add `entries`; seed a new table on a seeded device.
-- `web/src/storage/sync/remote.ts`, `index.ts` — keep the last push result for the status line.
-- `web/src/export/vault.ts`, `gather.ts`, `vault.test.ts` — journal notes in the vault.
-- `web/src/pages/Settings.tsx`, `Backup.tsx` (new), `Backup.test.tsx` (new) — the backup status card.
-- `supabase/migrations/0008_user_rows.sql` — read only. No `tbl` check, so no migration.
+- `web/src/storage/db.ts`, `journal.ts` — `proposedTags` on an entry, a `notebooks` table.
+- `web/src/storage/sync/sync.ts` — sync `notebooks`.
+- `api/tutor.ts` — a `tags` module.
+- `web/src/journal/tags.ts` (new) — ask for tags, tidy a tag.
+- `web/src/journal/EntryTags.tsx`, `EntryTags.module.css` (new) — the tag chips on an entry.
+- `web/src/pages/Entry.tsx`, `Entry.module.css` — tag chips, proposals, "Suggest tags".
+- `web/src/pages/Journal.tsx`, `web/src/journal/home/*`, `filters.ts` — the Notebooks view and notebook filters.
 
-## Earlier: the Journal home redesign (shipped 2026-12-31)
+## Earlier: WP-66, the journal in the backup (shipped 2026-12-31)
+
 
 
 **Nothing is in flight.** Everything from 2026-12-27 is merged into `main` and

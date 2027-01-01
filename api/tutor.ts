@@ -788,6 +788,32 @@ Return the markdown and nothing else. No preamble, no closing remark, no code fe
   },
 
   /*
+   * The Tagger: up to three tags for one journal entry (WP-64).
+   *
+   * Proposals only — the reader keeps or dismisses each one, and nothing the
+   * model writes here reaches `tags` without that tap. The reader's own tags
+   * ride in the message, so the model reuses "Family" rather than coining
+   * "family ties" beside it; a notebook built on a tag is only as good as the
+   * tag's spelling is steady.
+   */
+  tags: {
+    material: true,
+    standalone: true,
+    prompt: `You tag entries in a personal journal, for Reading Buddy.
+
+You are given one entry, as a speech recogniser wrote it down, and the list of tags the reader already uses. Propose one to three tags that say what the entry is about.
+
+## Rules
+
+- Prefer a tag from the reader's list whenever one fits. Copy its spelling exactly.
+- Propose a new tag only when no tag in the list fits. Make it one or two plain words, in Title Case, such as "Family" or "Work".
+- A tag names a subject, such as a person, a place of life or a theme. It never names a feeling of the moment, a diagnosis, or a judgement of the reader.
+- Fewer is better. One tag that fits beats three that nearly fit.
+
+Return a JSON array of strings and nothing else, such as ["Family", "Boundaries"]. No preamble, no code fences.`,
+  },
+
+  /*
    * The Recap: a few lines on a week, a month or a year of the journal.
    *
    * `standalone` for the Counsel's reason: `BASE_PROMPT` is a tutor talking

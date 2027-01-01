@@ -897,9 +897,32 @@ export interface StoredEntry {
   replies?: EntryReply[]
   /** Theirs, and a model's proposals once they have kept them (WP-64). */
   tags: string[]
+  /**
+   * Tags a model proposed and the reader has not yet kept or dismissed
+   * (WP-64). Apart from `tags` on purpose: `tags` is the reader's, and a
+   * notebook must never fill up with a model's guesses nobody agreed to. Not
+   * indexed, so it needs no Dexie version. Absent when nothing is waiting.
+   */
+  proposedTags?: string[]
   /** Theirs, or one `shaped` proposed and they kept. */
   title?: string
   link?: EntryLink
+}
+
+/**
+ * A saved filter over the journal, drawn as a notebook (WP-64).
+ *
+ * Not a store of its own: `decisions.md` settled that a notebook is a filter
+ * over the one stream, so the reader never chooses one before speaking. It
+ * holds an entry when the entry wears any of its tags.
+ */
+export interface StoredNotebook {
+  id: string
+  name: string
+  /** An entry with any of these tags is in the notebook. */
+  tags: string[]
+  /** ISO 8601. */
+  createdAt: string
 }
 
 export const DB_NAME = 'reading-buddy'
@@ -934,6 +957,7 @@ export type ReadingBuddyDB = Dexie & {
   misses: Table<StoredMiss, string>
   handles: Table<StoredHandle, string>
   entries: Table<StoredEntry, string>
+  notebooks: Table<StoredNotebook, string>
 }
 
 /**
@@ -1199,6 +1223,12 @@ function defineSchema(db: Dexie): void {
    */
   db.version(20).stores({
     entries: 'id, at, *tags, link.bookId',
+  })
+
+  // v21 — WP-64. Saved filters over the journal, drawn as notebooks. A new
+  // table and nothing to migrate.
+  db.version(21).stores({
+    notebooks: 'id, name',
   })
 
   /*

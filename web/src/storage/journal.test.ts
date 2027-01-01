@@ -11,7 +11,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, expect, it } from 'vitest'
 
 import { db } from './db.ts'
-import { entryStore } from './index.ts'
+import { entryStore, notebookStore } from './index.ts'
 
 beforeEach(async () => {
   await db.entries.clear()
@@ -154,4 +154,39 @@ it('goes back to no replies at all when the last one is deleted', async () => {
 
 it('refuses to answer an entry that is not there', async () => {
   await expect(entryStore.addReply('no-such-entry', { raw: 'hello' })).rejects.toThrow(/not there/)
+})
+
+// WP-64 — tags a model proposes and the reader keeps.
+it("keeps a model's proposals apart from the reader's tags until one is kept", async () => {
+  const entry = await entryStore.addEntry({ raw: 'a call home' })
+  await entryStore.setTags(entry.id, ['Family'])
+
+  // A tag the entry already wears, in any case, is not proposed again.
+  expect(await entryStore.proposeTags(entry.id, ['family', 'Boundaries', 'Home'])).toEqual(['Boundaries', 'Home'])
+  let row = await entryStore.getEntry(entry.id)
+  expect(row?.tags).toEqual(['Family'])
+
+  await entryStore.keepTag(entry.id, 'Boundaries')
+  await entryStore.dismissTag(entry.id, 'Home')
+  row = await entryStore.getEntry(entry.id)
+  expect(row?.tags).toEqual(['Family', 'Boundaries'])
+  expect(row?.proposedTags).toBeUndefined()
+})
+
+it('keeps one spelling of a tag, and no empty ones', async () => {
+  const entry = await entryStore.addEntry({ raw: 'x' })
+  await entryStore.setTags(entry.id, ['  Dreams ', 'dreams', '', 'Work  life'])
+  expect((await entryStore.getEntry(entry.id))?.tags).toEqual(['Dreams', 'Work life'])
+})
+
+it('saves, renames and deletes a notebook', async () => {
+  await db.notebooks.clear()
+  const money = await notebookStore.saveNotebook({ name: 'Money', tags: ['Finance', 'Trading'] })
+  await notebookStore.saveNotebook({ name: 'Dreams', tags: ['Dreams'] })
+  expect((await notebookStore.listNotebooks()).map((n) => n.name)).toEqual(['Dreams', 'Money'])
+
+  const renamed = await notebookStore.saveNotebook({ ...money, name: 'Markets' })
+  expect(renamed.createdAt).toBe(money.createdAt)
+  await notebookStore.deleteNotebook(money.id)
+  expect((await notebookStore.listNotebooks()).map((n) => n.name)).toEqual(['Dreams'])
 })

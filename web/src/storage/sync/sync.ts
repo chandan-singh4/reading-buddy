@@ -64,6 +64,8 @@ export const SYNCED_TABLES = [
   // WP-66. The journal: the reader's spoken words, the model's shapes and
   // readings of them, and their replies, which live inside the entry row.
   'entries',
+  // WP-64. The reader's notebooks: saved filters over the journal.
+  'notebooks',
 ] as const
 
 /**

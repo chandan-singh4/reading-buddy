@@ -26,6 +26,7 @@ export type {
   StoredBookmark,
   StoredChapterIndex,
   StoredEntry,
+  StoredNotebook,
   StoredFolder,
   StoredHandle,
   StoredNote,
@@ -40,7 +41,7 @@ export type {
 export { createNoteStore, noteStore } from './notes.ts'
 export type { NewNote } from './notes.ts'
 
-export { createEntryStore, entryStore } from './journal.ts'
+export { createEntryStore, createNotebookStore, entryStore, notebookStore } from './journal.ts'
 export type { NewEntry } from './journal.ts'
 
 export { createTutorStore, findThread, tutorStore } from './tutor.ts'
