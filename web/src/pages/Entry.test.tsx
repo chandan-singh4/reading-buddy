@@ -686,7 +686,7 @@ describe('Entry', () => {
       expect((await db.entries.get(entry.id))?.shaped).toBeUndefined()
     })
     expect((await db.entries.get(entry.id))?.raw).toBe('a thought to shape')
-    expect(screen.getByText('a thought to shape')).toBeTruthy()
+    expect(await screen.findByText('a thought to shape')).toBeTruthy()
   })
 
   // WP-64.
