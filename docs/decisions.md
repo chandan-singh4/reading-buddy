@@ -3867,6 +3867,7 @@ seven faults. Each fix below reverses or narrows an earlier choice.
   first build set them in sans, and the reader preferred the old serif. So
   EB Garamond and Playfair came back, with lining digits only: their
   old-style zero sat at x-height, and "0m" read as "om".
+- **The streak keeps the 🔥 emoji.** The reader preferred it to a drawn flame.
 - **Library, Statistics and Journal titles share the warm brown accent.**
   The Journal keeps its own serif (Literata), as settled for the journal.
 - **The hero line states exact time, not a percentage.** A day with nothing

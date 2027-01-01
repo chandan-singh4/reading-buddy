@@ -334,7 +334,7 @@ export default function Stats() {
       <div className={styles.card}>
         <div className={styles.streak}>
           <div className={styles.flame} aria-hidden="true">
-            <FlameIcon />
+            🔥
           </div>
           <div>
             <div className={styles.streakN}>
@@ -709,15 +709,6 @@ function vedaLine(stats: {
     parts.push(`${stats.chaptersSummarised} chapter${stats.chaptersSummarised === 1 ? '' : 's'} summarised`)
   }
   return `${parts.join(' · ')}.`
-}
-
-/** The streak's flame, drawn rather than an emoji so it takes the accent. */
-function FlameIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M12.9 2.3c.3 2.5-.8 4.4-2.3 5.9-1.4 1.4-2.6 2.8-2.6 5.1 0 2.5 2 4.5 4.5 4.5s4.5-2 4.5-4.5c0-1.9-.9-3.6-2.3-4.9-.2 1.2-.8 2.1-1.6 2.7.5-2.6.5-5.6-.2-8.8zM12 22c-4.4 0-8-3.4-8-7.8 0-3.3 1.9-5.8 3.9-7.9 1.6-1.7 3.1-3.3 3.2-5.6 0-.5.6-.8 1-.5 3.6 2.4 7.9 6.6 7.9 13.8 0 4.5-3.6 8-8 8z" />
-    </svg>
-  )
 }
 
 function chartSuffix(period: Period): string {

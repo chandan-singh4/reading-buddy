@@ -204,14 +204,10 @@
 }
 
 .flame {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 16px;
-  background: var(--accent-tint);
-  color: var(--accent);
+  /* The emoji, as before the redesign — the reader preferred it to a drawn
+     flame. */
+  font-size: 34px;
+  line-height: 1;
 }
 
 .streakN {
