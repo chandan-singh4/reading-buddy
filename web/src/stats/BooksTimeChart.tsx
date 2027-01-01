@@ -80,8 +80,22 @@ export default function BooksTimeChart({
 
   const pinsAt = points.map((p) => finished.filter((b) => b.at >= p.from && b.at < p.to))
   const pinned = pinsAt.flatMap((books, i) => (books.length > 0 ? [i] : []))
+  /*
+   * Any bar can be chosen, not only a pinned one: the box under the chart
+   * answers "what happened in October?" for every month, books or none. With
+   * nothing chosen it shows the latest finish — or, in a period without one,
+   * nothing at all.
+   */
   const [chosen, setChosen] = useState<number | undefined>()
-  const shown = chosen !== undefined && pinned.includes(chosen) ? chosen : pinned[pinned.length - 1]
+  const shown = chosen !== undefined && chosen < n && !points[chosen].future ? chosen : pinned[pinned.length - 1]
+  // A year's buckets are months; every other scope's are days or hours.
+  const monthly = n === 12 && points.every((p) => /^[A-Z][a-z]{2}$/.test(p.label))
+  const bucketName = (i: number): string => {
+    const d = new Date(points[i].from)
+    if (monthly) return d.toLocaleDateString(undefined, { month: 'long' })
+    if (n === 24) return `${points[i].label}`
+    return dayName(points[i].from)
+  }
 
   const totalMinutes = points.reduce((sum, p) => sum + p.minutes, 0)
   const books = finished.length
@@ -144,10 +158,43 @@ export default function BooksTimeChart({
                 width={barW}
                 height={Math.max(height, 0)}
                 rx={Math.min(2, barW / 2)}
-                className={`${styles.chartBar} ${i === here ? styles.chartBarHere : ''}`}
+                className={`${styles.chartBar} ${i === here || i === shown ? styles.chartBarHere : ''}`}
               />
             )
           })}
+
+          {/* A full-height tap target for each bucket, behind the pins. */}
+          {points.map((p, i) =>
+            p.future ? null : (
+              <rect
+                key={`hit-${p.from}`}
+                x={PAD_L + i * slot}
+                y={PAD_T - 14}
+                width={slot}
+                height={plotH + 14}
+                className={styles.chartHit}
+                role="button"
+                tabIndex={0}
+                aria-label={`${bucketName(i)}, ${duration(p.minutes)} read${
+                  pinsAt[i].length > 0 ? `, ${pinsAt[i].length} book${pinsAt[i].length === 1 ? '' : 's'} finished` : ''
+                }`}
+                aria-pressed={i === shown}
+                onClick={() => choose(i)()}
+                onKeyDown={(event) => choose(i)(event)}
+              />
+            ),
+          )}
+
+          {shown !== undefined && (
+            <rect
+              x={PAD_L + shown * slot}
+              y={PAD_T}
+              width={slot}
+              height={plotH}
+              rx={3}
+              className={styles.chartChosen}
+            />
+          )}
 
           {pinned.map((i) => (
             <g key={`pin-${i}`}>
@@ -170,8 +217,9 @@ export default function BooksTimeChart({
                 {/* A wider invisible ring: the pin itself is too small for a finger. */}
                 <circle cx={cx(i)} cy={PAD_T - 6} r={14} fill="transparent" />
                 <circle cx={cx(i)} cy={PAD_T - 6} r={7} className={styles.chartPinDot} />
+                {/* A count when the bucket holds more than one book. */}
                 <text x={cx(i)} y={PAD_T - 3} textAnchor="middle" className={styles.chartPinTick}>
-                  ✓
+                  {pinsAt[i].length > 1 ? pinsAt[i].length : '✓'}
                 </text>
               </g>
             </g>
@@ -189,6 +237,11 @@ export default function BooksTimeChart({
 
       {shown !== undefined && (
         <div className={styles.chartCallout} aria-live="polite">
+          <div className={styles.chartCalloutHead}>
+            <b>{bucketName(shown)}</b>
+            <span className={styles.num}>{duration(points[shown].minutes)} read</span>
+          </div>
+          {pinsAt[shown].length === 0 && <div className={styles.chartCalloutNone}>No book finished.</div>}
           {pinsAt[shown].map((book) => (
             <div key={book.title + book.at} className={styles.chartCalloutRow}>
               <span className={styles.chartCalloutDot} aria-hidden="true" />

@@ -1777,3 +1777,42 @@
   color: var(--ink);
   font-weight: 600;
 }
+
+.chartHit {
+  fill: transparent;
+  cursor: pointer;
+  outline: none;
+}
+
+.chartHit:focus-visible {
+  stroke: var(--color-focus);
+  stroke-width: 1.5;
+}
+
+/* The chosen bucket: a soft column behind its bar. */
+.chartChosen {
+  fill: var(--accent);
+  opacity: 0.09;
+  pointer-events: none;
+}
+
+.chartCalloutHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+
+.chartCalloutHead .num {
+  color: var(--ink-faint);
+}
+
+.chartCalloutRow + .chartCalloutRow {
+  margin-top: 3px;
+}
+
+.chartCalloutNone {
+  color: var(--ink-faint);
+  font-style: italic;
+}

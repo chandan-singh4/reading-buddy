@@ -100,7 +100,8 @@ Breadth is now allowed.
   - The hero line uses exact time. The goal has a pace line. An empty day's
     focus window shows the usual 30-day curve.
   - The Veda card shows study depth, highlights an hour and one summary line.
-  - Books & Time has bars and green book pins. There is a new weekday rhythm
+  - Books & Time has bars and green book pins. Tap any bar to list its
+    books and time. A gain is green and a drop is rust. There is a new weekday rhythm
     card, and Genres has "By books | By hours".
   - The old serif fonts stay, at the reader's choice. Digits are lining, so
     "0m" no longer reads as "om". The titles share the brown accent.

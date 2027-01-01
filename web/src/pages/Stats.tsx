@@ -442,11 +442,7 @@ export default function Stats() {
         <div className={styles.sub}>
           {stats.minutes > 0 && <>reading · </>}
           <span
-            className={`${styles.delta} ${
-              stats.minutes > 0 && (stats.previousMinutes ?? 0) > 0 && stats.minutes >= stats.previousMinutes!
-                ? styles.up
-                : ''
-            }`}
+            className={`${styles.delta} ${deltaTone(stats.minutes, stats.previousMinutes)}`}
           >
             {deltaLine(period, stats.minutes, stats.previousMinutes)}
           </span>
@@ -682,6 +678,16 @@ function deltaLine(period: Period, minutes: number, previous: number | undefined
   if (previous === undefined || previous === 0) return `nothing read ${period.scope === 'day' || period.scope === 'week' ? against : `in ${against}`}`
   const gap = minutes - previous
   return `${gap >= 0 ? '+' : '−'}${shortTime(Math.abs(gap))} vs ${against}`
+}
+
+/**
+ * Green for a gain, the screen's rust for a drop — never red: reading less
+ * than last week is not an error. No colour when there is nothing to compare,
+ * or on a day not started yet, which "Not started yet" already says calmly.
+ */
+function deltaTone(minutes: number, previous: number | undefined): string {
+  if (minutes === 0 || previous === undefined || previous === 0) return ''
+  return minutes >= previous ? styles.up : styles.down
 }
 
 /** The Veda card's one-line takeaway for the period. */

@@ -107,6 +107,24 @@ describe('Statistics', () => {
     expect(screen.getByText(/Dec 24: Finished/)).toBeTruthy()
   })
 
+  it('shows any tapped bar in the box under the chart', async () => {
+    openStats()
+    fireEvent.click(await screen.findByRole('button', { name: 'Month' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dec 30, 1h 56m read' }))
+    expect(screen.getByText('1h 56m read')).toBeTruthy()
+    expect(screen.getByText('No book finished.')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Year' }))
+    fireEvent.click(screen.getByRole('button', { name: /^December, .* 1 book finished$/ }))
+    expect(screen.getByText(/Dec 24: Finished/)).toBeTruthy()
+  })
+
+  it('colours a drop and a gain', async () => {
+    openStats()
+    fireEvent.click(await screen.findByRole('button', { name: 'Week' }))
+    expect(screen.getByText('+1h 39m vs last week').className).toMatch(/up/)
+  })
+
   it('shows the weekday rhythm', async () => {
     openStats()
     const card = (await screen.findByText('Day-of-week rhythm')).parentElement!.parentElement!

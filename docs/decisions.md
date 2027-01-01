@@ -3878,3 +3878,8 @@ seven faults. Each fix below reverses or narrows an earlier choice.
   personal bests, the weekday rhythm, study depth, highlights an hour and
   hours per genre all come from sittings, highlights, Veda time and
   `finishedAt`.
+- **A gain is green, and a drop is the screen's rust, never red.** Reading
+  less than last week is not an error. A day not started has no colour.
+- **Every bar on Books & Time can be tapped.** The box under the chart then
+  names that month or day, its time, and each book finished in it. A pin
+  shows a count when its bucket holds more than one book.
