@@ -517,8 +517,10 @@ describe('Entry', () => {
         expect((await db.entries.get(entry.id))?.counsel).toBeUndefined()
       })
       // The answer and its question both survive the reading that asked it.
-      expect(screen.getByText('myself, mostly')).toBeTruthy()
-      expect(screen.getByText('Who are you arguing with in this entry?')).toBeTruthy()
+      // Found, not got: the screen redraws a beat after the row is written, and
+      // under a loaded test run that beat is long enough to miss.
+      expect(await screen.findByText('myself, mostly')).toBeTruthy()
+      expect(await screen.findByText('Who are you arguing with in this entry?')).toBeTruthy()
     })
 
     it('reads the whole conversation only when the reader asks for that', async () => {

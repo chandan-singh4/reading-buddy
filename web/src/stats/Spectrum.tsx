@@ -12,16 +12,23 @@ import styles from './stats.module.css'
  * a night reader and the shape of a morning reader should look the same at
  * their own scale; this card is about the shape, not the size.
  */
-export default function Spectrum({ data }: { data: Circadian }) {
-  const busiest = Math.max(...data.hours.map((h) => h.minutes), 1)
+export default function Spectrum({ data, usual }: { data: Circadian; usual?: Circadian }) {
+  /*
+   * On an empty period, the reader's usual shape (the last 30 days) is drawn
+   * faint and dashed behind the empty axis. A blank chart says only "nothing";
+   * this says "nothing yet — and here is when you normally read".
+   */
+  const ghost = data.totalMinutes === 0 && usual !== undefined && usual.totalMinutes > 0 ? usual : undefined
+  const busiest = Math.max(...(ghost ?? data).hours.map((h) => h.minutes), 1)
 
   return (
     <div className={styles.spectrum}>
       <div className={styles.specTop}>
         <span className={styles.cardLabel}>Focus window</span>
-        {data.peak !== undefined && (
+        {(data.peak ?? ghost?.peak) !== undefined && (
           <span className={styles.specPeak}>
-            {windowName(data.peak.from, data.peak.to)}
+            {data.peak === undefined && 'Usual peak: '}
+            {windowName((data.peak ?? ghost!.peak!).from, (data.peak ?? ghost!.peak!).to)}
           </span>
         )}
       </div>
@@ -29,6 +36,13 @@ export default function Spectrum({ data }: { data: Circadian }) {
       <div className={styles.specBars}>
         {data.hours.map((hour) => (
           <div className={styles.specCol} key={hour.hour}>
+            {ghost !== undefined && (
+              <span
+                className={styles.specGhost}
+                style={{ height: `${Math.max((ghost.hours[hour.hour].minutes / busiest) * 100, 0)}%` }}
+                aria-hidden="true"
+              />
+            )}
             <i
               className={styles[hour.level]}
               style={{
@@ -52,7 +66,14 @@ export default function Spectrum({ data }: { data: Circadian }) {
 
       <div className={styles.specNote}>
         {data.peak === undefined ? (
-          'No reading in this period yet.'
+          ghost?.peak !== undefined ? (
+            <>
+              No reading yet. The dashed outline is your usual day over the last 30 days: most of it
+              falls between {windowName(ghost.peak.from, ghost.peak.to)}.
+            </>
+          ) : (
+            'No reading in this period yet.'
+          )
         ) : (
           <>
             <b>{data.peak.percent}%</b> of this period’s reading happened between{' '}

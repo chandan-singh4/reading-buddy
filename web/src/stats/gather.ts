@@ -459,6 +459,16 @@ export interface PeriodStats {
   minutes: number
   /** Whole-number percent against the period before, or `undefined`. */
   deltaPercent: number | undefined
+  /**
+   * Minutes read in the period before, or `undefined` when there is none (a
+   * custom range). The hero line states exact time against it — "+18h 39m vs
+   * November" — because a percentage swings wildly on small numbers.
+   */
+  previousMinutes: number | undefined
+  /** Minutes spent with Veda in the sittings that touched the period. */
+  vedaMinutes: number
+  /** Highlights made in the period. */
+  highlights: number
   sessions: number
   /** Minutes. */
   averageSession: number
@@ -504,6 +514,7 @@ export function summarisePeriod(
   const longest = sessions.reduce((max, s) => Math.max(max, s.activeMs), 0)
 
   let deltaPercent: number | undefined
+  let previousMinutes: number | undefined
   if (previous !== undefined) {
     const previousFrom = previous.start.getTime()
     const previousTo = endOf(previous.through)
@@ -514,7 +525,21 @@ export function summarisePeriod(
     // No previous reading means there is no percentage to state. "Up 100% from
     // nothing" is worse than saying nothing, because it looks measured.
     deltaPercent = before > 0 ? Math.round(((ms - before) / before) * 100) : undefined
+    previousMinutes = Math.round(before / 60_000)
   }
+
+  // Veda's share of the reading, for "Study depth". Measured where the sitting
+  // watched the lamp, estimated from message times where it is older — the
+  // same rule the day log uses, so the two never disagree.
+  const vedaMs = sessions.reduce(
+    (sum, s) => sum + (s.vedaMs ?? vedaMsIn(sources.threads, s.bookId, s.startedAt, s.endedAt)),
+    0,
+  )
+
+  const highlights = sources.notes.filter((note) => {
+    const ts = Date.parse(note.createdAt)
+    return note.colour !== undefined && Number.isFinite(ts) && inWindow(ts, from, to)
+  }).length
 
   // --- Veda ---------------------------------------------------------------
   //
@@ -565,6 +590,9 @@ export function summarisePeriod(
   return {
     minutes: Math.round(ms / 60_000),
     deltaPercent,
+    previousMinutes,
+    vedaMinutes: Math.round(vedaMs / 60_000),
+    highlights,
     sessions: sessions.length,
     averageSession:
       sessions.length === 0

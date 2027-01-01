@@ -29,21 +29,49 @@ export default function GenreBars({
   uncounted,
   fiction,
   nonfiction,
+  minutes,
 }: {
   genres: readonly GenreCount[]
   books: readonly BookMeta[]
   uncounted: number
   fiction: number
   nonfiction: number
+  /** Minutes read per genre. With it, the card offers "By hours" as well. */
+  minutes?: ReadonlyMap<string, number>
 }) {
   const [open, setOpen] = useState<string | undefined>()
+  const [byHours, setByHours] = useState(false)
 
   const split = fiction + nonfiction
-  const max = Math.max(1, ...genres.map((g) => g.books))
+  const value = (name: string, books: number): number => (byHours ? (minutes?.get(name) ?? 0) : books)
+  // Each genre keeps its hue when the bars re-sort, so a colour still means
+  // the same genre after a tap on the toggle.
+  const hueOf = new Map(genres.map((g, i) => [g.name, HUES[i % HUES.length]]))
+  const rows = byHours
+    ? [...genres].sort((a, b) => value(b.name, b.books) - value(a.name, a.books) || a.name.localeCompare(b.name))
+    : genres
+  const max = Math.max(1, ...rows.map((g) => value(g.name, g.books)))
+  const label = (name: string, books: number): string => {
+    if (!byHours) return String(books)
+    const hours = (minutes?.get(name) ?? 0) / 60
+    return `${hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours)}h`
+  }
 
   return (
     <div className={styles.card}>
-      <div className={styles.cardLabel}>Genres</div>
+      <div className={styles.cardTop}>
+        <div className={styles.cardLabel}>Genres</div>
+        {minutes !== undefined && genres.length > 0 && (
+          <div className={styles.miniSeg} role="group" aria-label="Measure genres">
+            <button type="button" aria-pressed={!byHours} onClick={() => setByHours(false)}>
+              By books
+            </button>
+            <button type="button" aria-pressed={byHours} onClick={() => setByHours(true)}>
+              By hours
+            </button>
+          </div>
+        )}
+      </div>
 
       {split > 0 && (
         <>
@@ -67,7 +95,7 @@ export default function GenreBars({
           recognises.
         </p>
       ) : (
-        genres.map((genre, i) => (
+        rows.map((genre) => (
           <div key={genre.name}>
             <button
               type="button"
@@ -80,12 +108,12 @@ export default function GenreBars({
                 <span
                   className={styles.gbarFill}
                   style={{
-                    width: `${(genre.books / max) * 100}%`,
-                    background: HUES[i % HUES.length],
+                    width: `${(value(genre.name, genre.books) / max) * 100}%`,
+                    background: hueOf.get(genre.name),
                   }}
                 />
               </span>
-              <span className={styles.gbarVal}>{genre.books}</span>
+              <span className={styles.gbarVal}>{label(genre.name, genre.books)}</span>
             </button>
 
             {open === genre.name && (

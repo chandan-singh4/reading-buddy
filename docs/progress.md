@@ -92,6 +92,19 @@ Breadth is now allowed.
 
 ### Recently done
 
+- **Statistics redesign (shipped 2027-01-01).** Build green: 2,863 tests
+  across 181 files.
+  - The streak card has an SVG flame and a row of personal bests.
+  - The heatmap shows a year line and M / W / F. The closed week has times
+    in its squares, dashed future days and "Expand year ▾".
+  - The hero line uses exact time. The goal has a pace line. An empty day's
+    focus window shows the usual 30-day curve.
+  - The Veda card shows study depth, highlights an hour and one summary line.
+  - Books & Time has bars and green book pins. There is a new weekday rhythm
+    card, and Genres has "By books | By hours".
+  - All figures are sans. The titles share the brown accent.
+  - **Not tried on a phone.**
+
 - **WP-64 — tags and notebooks (shipped 2027-01-01).** Build green: 2,848
   tests across 178 files.
   - After every shape, a new `tags` module proposes up to 3 tags. They show

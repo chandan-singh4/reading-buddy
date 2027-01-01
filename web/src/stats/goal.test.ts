@@ -38,6 +38,13 @@ describe('goalFor · week', () => {
     expect(goal?.title).toBe('Weekly goal · 14 hours')
     expect(goal?.progress).toBe('6h 45m / 14h')
     expect(goal?.status).toBe('7h 15m left, over 4 days.')
+    // 435 minutes over 4 days is 108.75 a day, rounded up so it is enough.
+    expect(goal?.pace).toBe('~1h 49m/day needed to hit weekly goal')
+  })
+
+  it('states no pace once the goal is met', () => {
+    const period = periodOf('week', new Date(2026, 7, 27, 21, 0))
+    expect(goalFor(period, 900, [])?.pace).toBeUndefined()
   })
 })
 
@@ -55,6 +62,7 @@ describe('goalFor · month', () => {
     const goal = goalFor(period, 900, [book('Walden', '2026-07-20T10:00:00Z')])
     expect(goal?.current).toBe(0)
     expect(goal?.status).toBe('No book finished yet this month.')
+    expect(goal?.pace).toBe('3 days left to finish one book')
   })
 })
 
@@ -73,6 +81,14 @@ describe('goalFor · year', () => {
     const period = periodOf('year', new Date(2026, 10, 15))
     const goal = goalFor(period, 600, [book('Walden', '2026-01-20T10:00:00Z')])
     expect(goal?.status).toBe('9 books behind schedule.')
+    // 600 minutes a book; 11 books over the 47 days left is ~140 a day,
+    // against the ~2 a day read so far.
+    expect(goal?.pace).toBe('+2h 19m/day pace closes the gap to 12 books')
+  })
+
+  it('states the rate in books before any book is finished', () => {
+    const period = periodOf('year', new Date(2026, 10, 15))
+    expect(goalFor(period, 600, [])?.pace).toBe('12 books to go: about one every 3 days')
   })
 })
 

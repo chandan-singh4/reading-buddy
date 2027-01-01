@@ -6,9 +6,9 @@ it.
 
 ## Task
 
-**Planning: the Statistics redesign.** Started 2027-01-01. The reader gave a
-prototype (`Reading Buddy — Statistics Redesign Prototype.html`) and a spec.
-The plan waits for their approval. No edits to code before that.
+**Shipped, not tried on a phone: the Statistics redesign.** Started 2027-01-01. The reader gave a
+prototype and a spec, and approved the plan. Statistics keeps the reader theme,
+like Library (palette option A).
 
 ### Files in scope
 
@@ -17,7 +17,10 @@ The plan waits for their approval. No edits to code before that.
 - `web/src/stats/gather.ts`, `period.ts`, `goal.ts`, `spread.ts`, `circadian.ts`,
   `vedaTime.ts`, `genres.ts` — the numbers behind the cards.
 - `web/src/pages/Library.tsx`, `Library.module.css` — the heading and ink to match.
-- `web/src/journal/surface.ts`, `surface.css` — the three palettes, maybe shared.
+- `web/src/journal/home/home.module.css` — the Journal heading takes the Library's brown.
+- `web/src/stats/bests.ts`, `WeekdayRhythm.tsx` (new) — bests, year line, rhythm, hours per genre.
+- `web/src/pages/Stats.test.tsx`, `web/src/stats/GenreBars.test.tsx` (new) — tests.
+- `web/src/pages/Entry.test.tsx` — one test made to wait for a redraw.
 
 ## Earlier: WP-66, the journal in the backup (shipped 2026-12-31)
 

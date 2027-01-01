@@ -30,6 +30,7 @@ export default function PeriodGoalCard({ goal }: { goal: PeriodGoal }) {
       </div>
       <div className={styles.goalNote}>
         <b>{goal.percent}%</b> · {goal.status}
+        {goal.pace !== undefined && <span className={styles.goalPace}>{goal.pace}</span>}
       </div>
     </div>
   )

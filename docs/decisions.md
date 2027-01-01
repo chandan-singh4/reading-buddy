@@ -3857,3 +3857,22 @@ seven faults. Each fix below reverses or narrows an earlier choice.
   The `notebooks` table syncs with the backup.
 - **The view is called Notebooks.** The reader chose the name. An old saved
   address with `view=themes` still opens it.
+
+## The Statistics redesign (2027-01-01)
+
+- **Statistics keeps the reader theme, like Library.** The reader chose this
+  (option A). It does not take the journal's three palettes. Then the two
+  reading screens always match.
+- **Figures are sans, with lining, fixed-width digits.** EB Garamond and
+  Playfair draw old-style digits, and "0m" read as "om". Headings and book
+  titles keep the serif.
+- **Library, Statistics and Journal titles share the warm brown accent.**
+  The Journal keeps its own serif (Literata), as settled for the journal.
+- **The hero line states exact time, not a percentage.** A day with nothing
+  read says "Not started yet · Yesterday: 1h 56m".
+- **A finished book is a pin, not a line.** Books are rare events, so the
+  chart draws time as bars and each finished book as a pin on its day.
+- **New figures come from data already kept.** No new table or field:
+  personal bests, the weekday rhythm, study depth, highlights an hour and
+  hours per genre all come from sittings, highlights, Veda time and
+  `finishedAt`.

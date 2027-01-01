@@ -100,6 +100,8 @@
   --h2: #e3c58f;
   --h3: #d19a4e;
   --h4: #a9662b;
+  /* A finished book, on the chart's pins. Dark green, kept for that alone. */
+  --book: #2f6b4b;
   /* Violet belongs to Veda alone */
   --veda: #6c5ce0;
   --veda-lite: #b7adf0;
@@ -123,9 +125,15 @@
      reference's own 20px. `--space-5`/`--space-4` are what `AppShell` used. */
   margin: calc(var(--space-5) * -1) calc(var(--space-4) * -1);
   padding: 22px 20px 56px;
-  background: radial-gradient(120% 80% at 50% -10%, #f6efdf 0%, var(--paper) 55%);
+  background: radial-gradient(120% 80% at 50% -10%, var(--card) 0%, var(--paper) 55%);
   color: var(--ink);
-  font-family: var(--font-figure);
+  /*
+   * Sans for body text and every figure, since the 2027 redesign. EB Garamond
+   * and Playfair both draw old-style digits, where a zero sits at x-height
+   * and "0m" reads as "om". The serif stays for headings and book titles.
+   */
+  font-family: var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100%;
@@ -136,22 +144,27 @@
 }
 
 .h1 {
+  /* The Library's title, exactly (`pages/page.module.css`), so the two
+     screens read as one app. */
   font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 34px;
-  line-height: 1.05;
-  color: var(--ink);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--color-accent);
 }
 
 .card {
+  /* Elevated paper: a soft shadow does the separating, and the edge is only
+     a whisper, kept so a card still has an outline on a dark theme. */
   background: var(--card);
-  border: 1px solid var(--card-edge);
-  border-radius: 14px;
-  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--card-edge) 45%, transparent);
+  border-radius: 20px;
+  padding: 18px;
   margin-bottom: 16px;
   box-shadow:
-    0 1px 0 #fff inset,
-    0 6px 16px -12px rgb(60 45 20 / 40%);
+    0 2px 10px rgb(45 34 22 / 5%),
+    0 1px 2px rgb(45 34 22 / 4%);
 }
 
 .cardLabel {
@@ -191,15 +204,27 @@
 }
 
 .flame {
-  font-size: 34px;
-  line-height: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
+  background: var(--accent-tint);
+  color: var(--accent);
 }
 
 .streakN {
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: 21px;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.1;
+}
+
+.streakN .num {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .streakT {
@@ -607,8 +632,8 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  font-family: var(--font-figure);
-  font-size: 15px;
+  font-family: var(--font-ui);
+  font-size: 13.5px;
   color: var(--ink-soft);
   padding: 8px 2px;
   border-radius: 8px;
@@ -667,7 +692,8 @@
 }
 
 .big {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
+  letter-spacing: -0.02em;
   font-weight: 600;
   font-size: 50px;
   line-height: 1;
@@ -712,7 +738,8 @@
 }
 
 .trioN {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
+  letter-spacing: -0.02em;
   font-size: 24px;
   font-weight: 600;
   line-height: 1;
@@ -751,7 +778,8 @@
 }
 
 .qaN {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
+  letter-spacing: -0.02em;
   font-size: 28px;
   font-weight: 600;
   color: var(--veda);
@@ -825,7 +853,8 @@
 }
 
 .vstatN {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
+  letter-spacing: -0.02em;
   font-size: 26px;
   font-weight: 600;
   color: var(--veda);
@@ -1185,7 +1214,8 @@
 }
 
 .goalFrac {
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
+  letter-spacing: -0.02em;
   font-size: 15px;
   font-weight: 600;
   color: var(--ink);
@@ -1364,4 +1394,392 @@
   color: var(--ink-soft);
   cursor: pointer;
   text-align: left;
+}
+
+/* ---- The 2027 redesign --------------------------------------------------- */
+
+/* Any figure set inside serif text. */
+.num {
+  font-family: var(--font-ui);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.streakT b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.bests {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  text-align: center;
+}
+
+.best {
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--well);
+}
+
+.bestN {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bestT {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--ink-faint);
+}
+
+/* A label with something on its right: the year line, a toggle, a badge. */
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.cardTop .cardLabel {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.cardAside {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.hmHead {
+  flex: 1;
+  min-width: 0;
+}
+
+.hmHead .cardLabel {
+  margin-bottom: 0;
+}
+
+.hmSummary {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+
+.hmSummary b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hmExpand {
+  flex: none;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.hmWeekStrip .hmWeekDay {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.hmWeekStrip .hmWeekDay:disabled {
+  cursor: default;
+}
+
+.hmWeekDay .hmSquare {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* The two deepest shades are dark enough to need light type. */
+.hmWeekDay .l3,
+.hmWeekDay .l4 {
+  color: #fff;
+}
+
+.hmWeekDay .hmSquare.ahead {
+  /* The year grid hides days to come; the week shows them as outlines, so
+     the seven days always read as a whole week. */
+  visibility: visible;
+  background: transparent;
+  border: 1px dashed var(--card-edge);
+  opacity: 0.6;
+}
+
+.hmDowToday {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.goalPace {
+  display: block;
+  margin-top: 3px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.specCol {
+  position: relative;
+}
+
+.specGhost {
+  position: absolute;
+  inset: auto 0 0;
+  border: 1px dashed var(--ink-faint);
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  opacity: 0.45;
+}
+
+.vedaBadge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--veda) 12%, transparent);
+  color: var(--veda);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.qa {
+  align-items: flex-end;
+}
+
+.qaSide {
+  text-align: right;
+}
+
+.qaSideN {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.vedaLine {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+}
+
+.legend i.legendPin {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--book);
+}
+
+.chartSvg {
+  overflow: visible;
+}
+
+.chartRule {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.chartTick {
+  fill: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 8.5px;
+}
+
+.chartBar {
+  fill: var(--accent);
+  opacity: 0.6;
+}
+
+.chartBarHere {
+  opacity: 1;
+}
+
+.chartDrop {
+  stroke: var(--book);
+  stroke-width: 1.4;
+  stroke-dasharray: 2.5 2.5;
+}
+
+.chartPin {
+  cursor: pointer;
+  outline: none;
+}
+
+.chartPin:focus-visible .chartPinDot {
+  stroke: var(--color-focus);
+  stroke-width: 2;
+}
+
+.chartPinDot {
+  fill: var(--book);
+}
+
+.chartPin[aria-pressed='true'] .chartPinDot {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.chartPinTick {
+  fill: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.chartCallout {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--well);
+  font-size: 12px;
+}
+
+.chartCalloutRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chartCalloutDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--book);
+}
+
+.chartCalloutText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.chartCalloutText em {
+  font-family: var(--font-display);
+}
+
+.chartCalloutRow .num {
+  color: var(--ink-faint);
+}
+
+.miniSeg {
+  flex: none;
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--card-edge);
+  border-radius: 9px;
+  background: var(--well);
+}
+
+.miniSeg button {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.miniSeg button[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.rhythm {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 96px;
+  padding-top: 6px;
+}
+
+.rhythmCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+}
+
+.rhythmVal {
+  font-size: 9.5px;
+  color: var(--ink-faint);
+}
+
+.rhythmBar {
+  width: 100%;
+  max-height: calc(100% - 34px);
+  border-radius: 6px;
+  background: var(--h2);
+}
+
+.rhythmStrong {
+  background: var(--accent);
+}
+
+.rhythmWeak {
+  background: var(--card-edge);
+}
+
+.rhythmDay {
+  font-size: 10.5px;
+  color: var(--ink-faint);
+}
+
+.rhythmDayOn {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.note {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--well);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.note b {
+  color: var(--ink);
+  font-weight: 600;
 }

@@ -39,6 +39,19 @@ const LEVEL_CLASS = ['', styles.l1, styles.l2, styles.l3, styles.l4] as const
 /** Monday first, to match the grid's own rows. */
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
+/** `45m`, `1h`, `2h`: the compact time inside a week square. */
+function squareTime(minutes: number): string {
+  if (minutes <= 0) return '—'
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h` : `${minutes}m`
+}
+
+/** `1h 56m`, or `47m`. */
+function duration(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return h > 0 ? `${h}h ${m}m` : `${m}m`
+}
+
 /** `2026-08-28` to `Aug 28` without going near a timezone. */
 function label(day: string): string {
   const [, month, date] = day.split('-')
@@ -55,6 +68,7 @@ export default function Heatmap({
   onYear,
   onAdjust,
   weekFor,
+  summary,
 }: {
   days: readonly HeatDay[]
   today: string
@@ -69,6 +83,8 @@ export default function Heatmap({
   onAdjust?: Adjust
   /** The seven days around a chosen day, or around today when none is chosen. */
   weekFor: (anchor: string | undefined) => readonly HeatDay[]
+  /** The open year's line: days read, and the longest run inside the year. */
+  summary?: { activeDays: number; longestStreak: number }
 }) {
   /*
    * The *key* of the tapped day, not the day itself. Correcting a sitting in
@@ -77,8 +93,14 @@ export default function Heatmap({
    * already changed. The key is stable; the reading is looked up fresh.
    */
   const [pickedDay, setPickedDay] = useState<string | undefined>()
-  const picked = pickedDay === undefined ? undefined : days.find((d) => d.day === pickedDay)
   const [open, setOpen] = useState(false)
+  const week = weekFor(pickedDay)
+  // The week strip can reach past the year on screen (the week of January 1),
+  // so a day picked there is found in the week as well as in the year.
+  const picked =
+    pickedDay === undefined
+      ? undefined
+      : (days.find((d) => d.day === pickedDay) ?? week.find((d) => d.day === pickedDay))
   const scroller = useRef<HTMLDivElement>(null)
 
   /*
@@ -138,7 +160,26 @@ export default function Heatmap({
   return (
     <div className={styles.card} onClick={clearIfBackground}>
       <div className={styles.hmTop}>
-        <div className={styles.cardLabel}>{open ? 'Days you read' : 'This week'}</div>
+        <div className={styles.hmHead}>
+          <div className={styles.cardLabel}>{open ? 'Days you read' : 'This week'}</div>
+          {open && summary !== undefined && (
+            <div className={styles.hmSummary}>
+              <b>{summary.activeDays}</b> active day{summary.activeDays === 1 ? '' : 's'} · Best{' '}
+              <b>{summary.longestStreak}d</b>
+            </div>
+          )}
+        </div>
+        {!open && (
+          <button
+            type="button"
+            className={styles.hmExpand}
+            aria-label="Show the whole year"
+            aria-expanded={false}
+            onClick={() => setOpen(true)}
+          >
+            Expand year ▾
+          </button>
+        )}
         {open && (
           <>
             {/* A native select: on a phone this is the system's own year wheel,
@@ -169,31 +210,42 @@ export default function Heatmap({
       </div>
 
       {!open && (
-        <button
-          type="button"
-          className={styles.hmWeekStrip}
-          aria-label="Show the whole year"
-          aria-expanded={false}
-          onClick={() => setOpen(true)}
-        >
-          {weekFor(picked?.day).map((day, i) => (
-            <span className={styles.hmWeekDay} key={day.day}>
-              <span className={styles.hmDow} aria-hidden="true">
-                {DOW[i]}
-              </span>
-              <span
-                className={[
-                  styles.cell,
-                  LEVEL_CLASS[day.level],
-                  day.day > today ? styles.ahead : '',
-                  picked?.day === day.day ? styles.cellOn : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-            </span>
-          ))}
-        </button>
+        <>
+          <div className={styles.hmWeekStrip}>
+            {week.map((day, i) => {
+              const ahead = day.day > today
+              return (
+                <button
+                  type="button"
+                  className={styles.hmWeekDay}
+                  key={day.day}
+                  disabled={ahead}
+                  aria-pressed={picked?.day === day.day}
+                  aria-label={`${label(day.day)}, ${ahead ? 'still to come' : `${day.minutes} minutes`}`}
+                  onClick={() => setPickedDay(pickedDay === day.day ? undefined : day.day)}
+                >
+                  <span className={`${styles.hmDow} ${day.day === today ? styles.hmDowToday : ''}`} aria-hidden="true">
+                    {DOW[i]}
+                  </span>
+                  <span
+                    className={[
+                      styles.cell,
+                      styles.hmSquare,
+                      LEVEL_CLASS[day.level],
+                      ahead ? styles.ahead : '',
+                      picked?.day === day.day ? styles.cellOn : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    aria-hidden="true"
+                  >
+                    {ahead ? '' : squareTime(day.minutes)}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </>
       )}
 
       {open && (
@@ -215,11 +267,11 @@ export default function Heatmap({
             {/* Only three of the seven are labelled, as the reference has it —
                 seven stacked labels at 10px is noise, not a key. */}
             <div className={styles.hmDays} aria-hidden="true">
-              <span>Mon</span>
+              <span>M</span>
               <span />
-              <span>Wed</span>
+              <span>W</span>
               <span />
-              <span>Fri</span>
+              <span>F</span>
               <span />
               <span />
             </div>
@@ -281,14 +333,22 @@ export default function Heatmap({
       {/* `aria-live` because the tip is the only place a tapped square reports
           itself, and a tap that says nothing aloud is a tap that did nothing. */}
       <div className={styles.hmTip} aria-live="polite">
-        {picked === undefined ? (
-          'Tap a square to see that day.'
-        ) : (
-          <>
-            <b>{label(picked.day)}</b>
-            {picked.minutes > 0 ? ` — ${picked.minutes} min of reading` : ' — no reading'}
-          </>
-        )}
+        {(() => {
+          // Closed, the line always reports a day: the picked one, or today.
+          const shown = picked ?? (open ? undefined : week.find((d) => d.day === today))
+          if (shown === undefined) return 'Tap a square to see that day.'
+          const first = log.get(shown.day)?.books[0]?.bookTitle
+          return (
+            <>
+              <b>{label(shown.day)}</b>
+              {shown.minutes > 0
+                ? ` — ${duration(shown.minutes)}${first ? ` · ${first}` : ''}`
+                : shown.day === today
+                  ? ' — no reading yet today'
+                  : ' — no reading'}
+            </>
+          )
+        })()}
       </div>
 
       {/* The day itself, told as a commit log — the reader's own analogy. It

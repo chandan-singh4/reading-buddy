@@ -43,6 +43,12 @@ export interface PeriodGoal {
   met: boolean
   /** One line under the bar: what is left, or what was finished. */
   status: string
+  /**
+   * The pace that would still reach the target, as one concrete line — "~2h
+   * 58m/day needed to hit weekly goal". Absent when the target is met, and for
+   * a day, whose status line already says what is left.
+   */
+  pace?: string
 }
 
 /** `1h 03m`, or `47m`. Zero-padded minutes, so two rows line up. */
@@ -120,6 +126,7 @@ export function goalFor(
         left <= 0
           ? `Goal met, with ${clock(-left)} over.`
           : `${clock(left)} left, over ${daysLeft} day${daysLeft === 1 ? '' : 's'}.`,
+      pace: left > 0 ? `~${clock(Math.ceil(left / daysLeft))}/day needed to hit weekly goal` : undefined,
     }
   }
 
@@ -136,6 +143,13 @@ export function goalFor(
       percent: pct(done, MONTHLY_BOOKS),
       met: done >= MONTHLY_BOOKS,
       status: done > 0 ? `Finished ${namesOf(finished)}.` : 'No book finished yet this month.',
+      pace:
+        done > 0
+          ? undefined
+          : (() => {
+              const daysLeft = daysBetween(period.through, period.end)
+              return `${daysLeft} day${daysLeft === 1 ? '' : 's'} left to finish one book`
+            })(),
     }
   }
 
@@ -173,5 +187,31 @@ export function goalFor(
           : ahead < 0
             ? `${-ahead} book${ahead === -1 ? '' : 's'} behind schedule.`
             : 'On schedule.',
+    pace: yearPace(done, minutes, elapsed, total),
   }
+}
+
+/**
+ * The year's pace line, in minutes a day where it can be.
+ *
+ * Time per book is the reader's own, this year: the year's minutes over the
+ * books finished. From that, the books still to read need so many minutes a
+ * day for the days that are left, and the line states the gap to what they
+ * read a day now. With no book finished yet there is no time per book to
+ * work from, so it states the rate in books instead.
+ */
+function yearPace(done: number, minutes: number, elapsed: number, total: number): string | undefined {
+  const left = YEARLY_BOOKS - done
+  if (left <= 0) return undefined
+  const daysLeft = Math.max(total - elapsed + 1, 1)
+  if (done === 0 || minutes === 0) {
+    const every = Math.max(1, Math.floor(daysLeft / left))
+    return `${left} books to go: about one every ${every} day${every === 1 ? '' : 's'}`
+  }
+  const needed = (left * (minutes / done)) / daysLeft
+  const now = minutes / elapsed
+  const gap = Math.ceil(needed - now)
+  return gap > 0
+    ? `+${clock(gap)}/day pace closes the gap to 12 books`
+    : 'Your current pace reaches 12 books'
 }
