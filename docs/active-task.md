@@ -6,82 +6,28 @@ it.
 
 ## Task
 
-**Shipped, not tried on a phone: the reader's night light.** Started 2027-01-01. A warm layer on
-the book page that follows the sun. No location access: the sun times come
-from a city for the chosen time zone. Eastern Time (New York) is the default.
+**None in flight. The reader picks the next one.** The session of 2027-01-01
+shipped WP-64 (tags and notebooks), the Statistics redesign and the reader's
+night light. All of it is on `main` (`5b3f8f9`). None of it has been tried on
+a phone.
+
+Candidates are in `docs/progress.md` → "Next up". The strongest one: prove the
+backup from the phone (Settings → Backup), because the journal now depends on
+it.
+
+### Definition of done (for whichever task is picked)
+
+- The reader approved a plan before any code changed.
+- `npm run build` is green and `npm test` passes.
+- The work is merged into `main` and pushed.
 
 ### Files in scope
 
-- `web/src/reader/nightLight.ts` (new) — sun times, the strength curve, the zones.
-- `web/src/reader/NightLight.tsx` (new) — the switch, the chart and the zone picker.
-- `web/src/reader/readerSettings.ts` — store the switch and the zone.
-- `web/src/reader/TextSettings.tsx`, `TextSettings.module.css` — put the control on the Themes tab.
-- `web/src/pages/Reader.tsx`, `Reader.module.css` — the warm layer over the page.
-- `web/src/reader/nightLight.test.ts`, `NightLight.test.tsx`, `readerSettings.test.ts` — tests.
+None yet. Add the files for the chosen task here, each with a one-line reason.
 
-## Earlier: WP-66, the journal in the backup (shipped 2026-12-31)
+### Chores for the reader, on the phone
 
-
-
-**Nothing is in flight.** Everything from 2026-12-27 is merged into `main` and
-deployed. Build green: 2,785 tests across 172 files.
-
-**The reader picks the next one.** Two waypoints are open in Leg 6, and one of
-them is the one that matters.
-
-### WP-66 — the journal in the backup (recommended)
-
-`entries` is not in `SYNCED_TABLES`. No entry and no reply has ever left the
-phone. The journal now holds spoken thoughts, model readings of them, and the
-reader's answers to those readings — all of it on one device, one dropped phone
-from gone. WP-69 leans on this directly.
-
-A reply sits inside its entry row, so WP-66 carries the replies with no extra
-work. That was chosen for this reason.
-
-**Read before building:** `storage/sync/sync.ts` (`SYNCED_TABLES` and the dirty
-hook), `storage/sync/remote.ts` (`userId()` returns nothing without a live
-session, and every push error is swallowed), `docs/decisions.md` on the journal,
-2026-10-18.
-
-**Blocked on a proof, not on code.** See chore 2 below. Nobody has seen one row
-from the phone in `user_rows`, so WP-66 would be built on a backup nobody has
-watched work.
-
-### WP-64 — tags and saved filters
-
-One stream, tags a model proposes and the reader keeps, filters that read like
-notebooks. `decisions.md` settles that Shape proposes the tags. `backlog.md`
-holds the ticket.
-
-## Not tried on a phone — WP-69
-
-The reader spoke one answer into one entry on 2026-12-27 and found it. Four
-things are built and unproven:
-
-1. "Say more", the door for a thought that answers no question.
-2. "Correct it" on a reply.
-3. "Remove" on a reply, which asks twice.
-4. "Read it again, with what I said after".
-
-## Open question, waiting on the reader — no code yet
-
-**What the ☰ drawer should list.** It lists Home, Library, Stats and Settings.
-The reader asked whether those belong to the journal half at all. My
-counter-proposal, not answered: keep the ☰ where it is and let its list follow
-the open half — reading gives Home, Library, Stats, Settings; the journal gives
-Home, Archive, Settings; the even door gives all of them.
-
-## Three chores for the reader — none needs code
-
-1. **Run Library → Update.** It moves the shelf to `PARSER_VERSION` 39 and
-   brings back the marks that versions 37 and 38 stranded. Open since
-   2026-10-16.
-2. **Prove the backup on the phone.** Since WP-66: open Settings → Backup. The oldest open proof in the build, and
-   the thing WP-66 waits on. Open the app with a signal, wait 10 seconds, then
-   look in Supabase → Table Editor → `user_rows` for rows with `tbl` = `notes`
-   and `tbl` = `tutor`. Make one new highlight; a new `notes` row must appear
-   in a minute. If the table stays empty, look at `storage/sync/remote.ts`
-   first: `userId()` returns nothing without a live session, and every push
-   error is swallowed, so an empty table proves nothing by itself.
-3. **Open the model picker** and say whether the free list grew past six.
+1. Run **Library → Update** one time (moves the shelf to `PARSER_VERSION` 39).
+2. Open **Settings → Backup** and check that it shows a recent save.
+3. Shape a journal entry and check the dashed tag proposals.
+4. After sunset, open a book and check the night light's strength.

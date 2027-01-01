@@ -39,8 +39,11 @@ Breadth is now allowed.
   default export failed the Vercel build and five commits sat on `main`
   undeployed. To prove a deploy: fetch the live `index.html`, read the
   `assets/index-*.js` hash, and compare it with the one in `web/dist`.
-- **Nothing mid-edit.** Everything below is merged and pushed. Build green:
-  2,785 tests across 172 files.
+- **Nothing mid-edit.** Everything is merged and pushed (`main` at
+  `5b3f8f9`). Build green: 2,873 tests across 183 files.
+- **Not tried on a phone: everything shipped on 2027-01-01.** WP-64 (tags,
+  notebooks), the Statistics redesign and the night light. The first real tag
+  proposals and the night light's strength are proved only on the phone.
 - **A screen's layer numbers must be contained by that screen.** `.content` is
   positioned with no `z-index`, so it contains nothing, and a page root that
   stacks anything needs `isolation: isolate`. Two bugs came from this in one
@@ -172,156 +175,6 @@ Breadth is now allowed.
     first frame, then the address is replaced. React Router ignores a
     navigation made in a layout effect on arrival, so the first try failed.
 
-- **The summaries page opens where the reader is (2026-12-27).** Not a
-  waypoint. Build green: 2,785 tests across 172 files.
-  - It used to open on the first chapter that had a summary, which in most
-    books is the introduction. A reader on chapter 8 arrived at chapter 1 and
-    scrolled. Worse in a book whose running text never names the chapter: they
-    had to go back into the book to learn their own chapter number first.
-  - **It now opens on the nearest thing behind them.** `lastFinished` in
-    `summary/queue.ts` answers it, and the answer has two shapes.
-    1. Inside a chapter the author divided and named, the **previous part** of
-       that chapter. Reading part 3 means part 2 is behind them, and the
-       previous chapter is further back than where they stand.
-    2. Everywhere else, the **previous chapter**, whole. That includes a reader
-       at the first part of a chapter, where nothing in this chapter is behind
-       them yet.
-  - It reuses `readSections` and `finishedChapters` rather than reading the
-    anchor again. Both already hold the rules about unnamed parts, a lone named
-    part, and a book at 100 percent, so the page cannot disagree with the bell.
-  - **The landing is written into the URL, once, as a replacement.** Left as a
-    default it would fight the rail: pressing "The whole chapter" deletes the
-    part from the URL and the default would put it straight back.
-  - **A chapter named in the link still wins.** Every button that arrives here
-    with `?chapter=` is unaffected.
-  - **Nothing behind the reader keeps the old rule.** A book opened at its
-    first page still lands on the first chapter with something in it, because
-    an empty chapter 1 reads as a feature that does not work.
-  - A chapter with no summary yet is a fine place to land: the rail is built
-    from the whole spine, so the chapter has a tab, and a chapter behind the
-    reader is finished, so the page offers the Summarise button.
-
-- **The bell panel is no longer cut by the bridge (2026-12-27).** Not a
-  waypoint. Reported from a phone: the open notification list had the home
-  page's "write about your last mark" strip drawn across it, over one row's
-  "Read the summary".
-  - **The cause was a leak, not a number.** `.door` holds three layers of its
-    own — the surface 0, the face 1, the bridge 2 — and they are only meant to
-    mean anything against each other. But `.content` is positioned with no
-    `z-index`, so it makes no stacking context, and those numbers went out into
-    the shell's own layer. The bridge's 2 met the top bar's 2. Equal numbers,
-    and the bridge is later in the document, so the bridge won.
-  - **The fix is `isolation: isolate` on `.door`.** It makes the door a
-    stacking context, so its three layers sort themselves out inside it and the
-    door as a whole sits under the shell's chrome.
-  - **Why not raise the top bar.** That is a number picked against every
-    z-index on every other screen — the library's filter sheet is 6 and 7, the
-    reader's chrome is 5 — and it would be wrong again the next time one of
-    them moved.
-  - **Every other layer was then checked, and one more was the same bug.** The
-    audit covered all 28 stylesheets with a z-index of 3 or more. Everything in
-    the 5-to-7 band is safe: four are portalled into `<body>`, two sit inside
-    the reader's `.chrome`, which is a stacking context of its own at 10, and
-    the page decks are in the Reader, which renders outside `AppShell`
-    altogether. From 8 to 100 everything is either portalled, in the Reader, or
-    a deliberate full-screen fixed overlay.
-  - **`library/SelectionBar` was the one real find, and is fixed.** Its own
-    comment said a fixed bar must never cover the app's top bar, "which is
-    where the reader goes to leave the screen". Then it set `top: 0`, the line
-    the top bar sticks to, and `z-index: 20` against the top bar's 2. So
-    selecting books and scrolling put the bar over the ☰ menu. It now sticks at
-    `--top-bar-height` with a local `z-index: 2`, which is what `.searchDock`
-    in the same page had been doing correctly all along, and `.page` isolates
-    the shelf the way `.door` isolates the front door. The search dock is
-    covered while the shelf is scrolled and selection is on; both bars are in
-    view at the top of the shelf.
-  - **The rule this leaves.** A screen's own layer numbers must be contained by
-    that screen. `.content` is positioned with no z-index, so it contains
-    nothing — a page root that stacks anything needs `isolation: isolate`.
-  - **Not testable here.** Stacking and sticky both need a real layout engine,
-    and jsdom has none. This was proved by reading the rules and on the phone.
-
-- **WP-69 — answer the Counsel, inside the same entry (shipped 2026-12-27).**
-  Build green: 2,774 tests across 172 files.
-  - An entry is now a short conversation the reader has with themselves. They
-    spoke, the reading asked, they spoke again.
-  - `StoredEntry.replies` is a list of `EntryReply`. Each one holds its own
-    time, the reader's words, and **a copy of the question it answers**. A copy,
-    for the reason `EntryLink.quote` is one: the reader can remove the reading,
-    and the answer still reads.
-  - `raw` never moves. `addReply` appends beside it. `setReply` writes one
-    reply's words and `deleteReply` removes one reply; neither can reach the
-    entry's own words.
-  - **Three things `addReply` does not do, each on purpose.** It does not stamp
-    `editedAt`, because `raw` has not moved and the shape is still true. It does
-    not mark the reading stale, because the reading asked the question and is
-    the answer's parent. It does not ask for a new reading, because the journal
-    is not a chat with a model.
-  - **Two doors.** Each question the reading ended on is a button under it.
-    "Say more" is beside "Read it again" for the thought that answers nothing in
-    particular. `journal/questions.ts` pulls the questions out of the reading's
-    markdown — it reads one named heading and is not a parser.
-  - **A new reading asks which words to read.** "Read it again" sends the entry
-    alone. "Read it again, with what I said after" sends the whole conversation,
-    labelled so the model can tell the first speaking from the answers.
-    `conversation()` in `journal/counsel.ts` writes it.
-  - **The entry keeps its own day** in the stream. The card says "answered N
-    times". The archive stays a record of when the reader thought things.
-  - `SpeakSheet` takes a `replyTo`. Still one component for all three doors.
-    Note the difference it holds: a `prompt` is shown and never saved, and a
-    `replyTo.question` is saved, because an answer without its question cannot
-    be read.
-  - `api/tutor.ts` did not change. The Counsel prompt reads a labelled
-    conversation as well as it reads one entry.
-  - **After the first try on a phone, same day.** The reader answered a
-    question at the foot of the reading and thought the answer was lost. It was
-    not: it landed with their own words, two screens up, and the card already
-    said "answered once". The placement is right and stays — a month later the
-    entry and everything the reader said about it read as one piece of writing.
-    What was missing was any sign of where the words went. The screen now moves
-    to the new answer and marks it for a moment. The mark is colour only, and
-    it fades by itself.
-  - **A test that passed for the wrong reason, found on the way.** The check
-    for "the answer appears without a reload" matched the speak sheet's own
-    transcript, not the entry's copy of it. It now waits for the sheet to close
-    first. Worth remembering: on this screen the same words are on the page
-    twice for a moment.
-  - **Not in it: the journal in the backup.** `entries` is still not in
-    `SYNCED_TABLES`, so no reply reaches Supabase yet. That is WP-66. A reply is
-    part of its entry, so WP-66 will carry them with no extra work.
-
-- **WP-68 — steer the Counsel, once (shipped 2026-12-27).** Build green: 2,754
-  tests across 171 files.
-  - The reading drawer now holds one optional text box above "Read it again".
-    The reader types the angle they want for that one reading.
-  - The box starts empty, by the reader's choice. A prefilled angle would steer
-    them back to the frame the model already picked.
-  - The angle rides in the one user message. `askCounsel` takes it as a second
-    argument, and `request()` in `journal/counsel.ts` builds the message.
-  - **The angle is a steer, not a command.** The model still names the frame it
-    read from. It still says so when the angle does not fit the entry. Every
-    guard rail in the module prompt stands. An angle that could overrule them
-    would be a way to ask the Counsel for a diagnosis by the back door.
-  - **Nothing about the angle is stored.** Not on the entry, not in settings,
-    not in the sync. It is state on one screen. A stored angle is the fixed lens
-    list this feature exists to avoid, arrived at by accident.
-  - The box empties when a reading comes back. It keeps the words when no model
-    would answer, because a failed request must not also cost the reader their
-    line.
-  - `api/tutor.ts` did not change. The Counsel module prompt was already right.
-
-- **Six PDF reading faults repaired, from a scanned textbook (2026-12-01 and
-  2026-12-02).** Not a waypoint. This work went straight to `main` while WP-68
-  waited on a branch.
-  - Running heads are stripped by where they sit on the page, not by their
-    words.
-  - The gutter is found by looking for it, and is no longer assumed to sit at
-    the middle of the page.
-  - The contents list of a scanned book now reads.
-  - A subtitle is cut at the colon that a filename could not hold.
-  - A heading has to say something, and the catalogue may name a book.
-  - One commit unbroke the Vercel build.
-
 ### Blockers
 - **None.** Supabase's email allowance (a few sign-in messages an hour on the
   free mailer) bit once on 2026-08-09 and cleared itself; connect real SMTP
@@ -329,25 +182,19 @@ Breadth is now allowed.
 
 ### Next up
 
-**Nothing is in flight. The reader picks.** Leg 6 has two waypoints open.
+**Nothing is in flight. The reader picks.** Leg 6 is closed: WP-64 and WP-66
+shipped.
 
-- **WP-66, the journal in the backup.** The one that matters most. `entries` is
-  not in `SYNCED_TABLES`, so no entry and no reply has ever left the phone.
-  WP-69 leans on it: a journal that lives on one device is one dropped phone
-  from gone. A reply sits inside its entry, so WP-66 carries the replies with
-  no extra work.
-- **WP-64, tags and saved filters.** One stream, tags a model proposes and the
-  reader keeps, filters that read like notebooks. `decisions.md` settles that
-  Shape proposes the tags.
-
-**Still unproven, and older than both.** No row from the phone has ever been
-seen in `user_rows`. Until that is proved, WP-66 is building on a backup nobody
-has watched work. See the chore list in `active-task.md`.
-
-**Cheap follow-ons the library redesign made cheap**, if the reader wants them:
-favourites (a boolean, one filter clause, one chip) and renaming or deleting a
-folder from the filter sheet — `repository.renameFolder` and `deleteFolder`
-both exist and have no UI yet.
+- **Prove the backup on the phone.** Settings → Backup shows the last save.
+  No row from the phone has ever been seen in `user_rows`. It is the oldest
+  open proof, and the journal now depends on it.
+- **Move "Still true?" off OpenRouter's deprecated `web` plugin** to the
+  `openrouter:web_search` server tool. Its own task.
+- **The ☰ drawer question** (see In flight) is still waiting on the reader.
+- **Tune from phone use:** the night light's amber (`MAX_WARMTH` in
+  `reader/nightLight.ts`), and the tag prompt in `api/tutor.ts`.
+- **Cheap follow-ons:** favourites, and rename or delete a folder from the
+  filter sheet (`repository.renameFolder` and `deleteFolder` have no UI).
 
 ### Known parser limits (accepted, not bugs)
 - **PDF is lossy by nature** — it stores positioned glyphs, not paragraphs.
