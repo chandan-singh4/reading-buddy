@@ -103,7 +103,7 @@ describe('Statistics', () => {
     openStats()
     fireEvent.click(await screen.findByRole('button', { name: 'Month' }))
     expect(screen.getByRole('button', { name: 'Finished Breath' })).toBeTruthy()
-    expect(screen.getByText(/Dec 24: Finished/)).toBeTruthy()
+    expect(screen.getByText(/Dec 24:/)).toBeTruthy()
   })
 
   it('shows any tapped bar in the box under the chart', async () => {
@@ -115,7 +115,7 @@ describe('Statistics', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Year' }))
     fireEvent.click(screen.getByRole('button', { name: /^December, .* 1 book finished$/ }))
-    expect(screen.getByText(/Dec 24: Finished/)).toBeTruthy()
+    expect(screen.getByText(/Dec 24:/)).toBeTruthy()
   })
 
   it('colours a drop and a gain', async () => {

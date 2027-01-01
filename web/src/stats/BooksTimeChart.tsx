@@ -246,7 +246,7 @@ export default function BooksTimeChart({
             <div key={book.title + book.at} className={styles.chartCalloutRow}>
               <span className={styles.chartCalloutDot} aria-hidden="true" />
               <span className={styles.chartCalloutText}>
-                {dayName(book.at)}: Finished <em>{book.title}</em>
+                {dayName(book.at)}: <em>{book.title}</em>
               </span>
               <span className={styles.num}>{duration(book.minutes)}</span>
             </div>
