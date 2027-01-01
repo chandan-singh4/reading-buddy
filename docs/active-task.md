@@ -6,19 +6,18 @@ it.
 
 ## Task
 
-**Shipped, not tried on a phone: WP-64, tags and saved filters.** 2027-01-01. The reader
-approved the plan: the view is called **Notebooks**, and tags are proposed
-by themselves after every shape: Tidy, Shape and Unpack.
+**Planning: the Statistics redesign.** Started 2027-01-01. The reader gave a
+prototype (`Reading Buddy — Statistics Redesign Prototype.html`) and a spec.
+The plan waits for their approval. No edits to code before that.
 
 ### Files in scope
 
-- `web/src/storage/db.ts`, `journal.ts` — `proposedTags` on an entry, a `notebooks` table.
-- `web/src/storage/sync/sync.ts` — sync `notebooks`.
-- `api/tutor.ts` — a `tags` module.
-- `web/src/journal/tags.ts` (new) — ask for tags, tidy a tag.
-- `web/src/journal/EntryTags.tsx`, `EntryTags.module.css` (new) — the tag chips on an entry.
-- `web/src/pages/Entry.tsx`, `Entry.module.css` — tag chips, proposals, "Suggest tags".
-- `web/src/pages/Journal.tsx`, `web/src/journal/home/*`, `filters.ts` — the Notebooks view and notebook filters.
+- `web/src/pages/Stats.tsx` — the Statistics page.
+- `web/src/stats/*.tsx`, `stats.module.css` — its cards and styles.
+- `web/src/stats/gather.ts`, `period.ts`, `goal.ts`, `spread.ts`, `circadian.ts`,
+  `vedaTime.ts`, `genres.ts` — the numbers behind the cards.
+- `web/src/pages/Library.tsx`, `Library.module.css` — the heading and ink to match.
+- `web/src/journal/surface.ts`, `surface.css` — the three palettes, maybe shared.
 
 ## Earlier: WP-66, the journal in the backup (shipped 2026-12-31)
 
